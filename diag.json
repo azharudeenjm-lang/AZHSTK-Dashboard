@@ -1,0 +1,71 @@
+{
+ "/api/corporates-pit": {
+  "ok": 1,
+  "fail": 0,
+  "codes": [],
+  "sample": "{\"acqNameList\":[],\"data\":[]}"
+ },
+ "/api/corporate-pledgedata": {
+  "ok": 1,
+  "fail": 0,
+  "codes": [],
+  "sample": "{\"comNameList\":[],\"data\":[]}"
+ },
+ "/api/snapshot-capital-market-largedeal": {
+  "ok": 1,
+  "fail": 0,
+  "codes": [],
+  "sample": "{\"as_on_date\":\"11-Dec-2026\",\"BULK_DEALS_DATA\":[{\"buySell\":\"BUY\",\"clientName\":\"ARIHANT CAPITAL MARKETS LIMITED\",\"date\":\"11-Dec-2026\",\"name\":\"Akme Fintrade (India) Ltd\",\"qty\":\"6928762\",\"remarks\":\"-\",\"symbol\":\"AFIL\",\"watp\":\"9.63\"},{\"buySell\":\"BUY\",\"clientName\":\"SUBHASH PHOOTARMAL RATHOD\",\"date\":\"11-Dec-2026\",\"name\":\"Akme Fintrade (India) Ltd\",\"qty\":\"2765971\",\"remarks\":\"-\",\"symbol\":\"AFIL\",\"watp\":\"9.7\"},{\"buySell\":\"BUY\",\"clientName\":\"FIVEX CAPITAL VCC - FIVEX EMERGING STAR FUND\",\"date\":\"11-Dec-2026\",\"name\":\"Ahimsa Industries Ltd.\",\"qty\":\"165000\",\"remarks\":\"-\",\"symbol\":\"AHIMSA\",\"watp\":\"28.35\"},{\"buySell\":\"BUY\",\"clientName\":\"GUTTIKONDA RAJASEKHAR\",\"date\":\"11-Dec-2026\",\"name\":\"Bilcare Ltd.\",\"qty\":\"125245\",\"remarks\":\"-\",\"symbol\":\"BI\",\"watp\":\"125.5\"},{\"buySell\":\"BUY\",\"clientName\":\"J4S FINANCIAL SOLUTIONS LLP\",\"date\":\"11-Dec-2026\",\"name\":\"Faze Three Limited\",\"qty\":\"234062\",\"remarks\":\"-\",\"symbol\":\"FAZE3Q\",\"watp\":\"653.17\"},{\"buySell\":\"BUY\",\"clientName\":\"ALGOCORE TRADING LLP\",\"date\":\"11-Dec-2026\",\"name\":\"Faze Three Limited\",\"qty\":\"284592\",\"remarks\":\"-\",\"symbol\":\"FAZE3Q\",\"watp\":\"656.63\"},{\"buySell\":\"BUY\",\"clientName\":\"MICROCURVES TRADING PRIVATE LIMITED\",\"date\":\"11-Dec-2026\",\"name\":\"Faze Three Limited\",\"qty\":\"327770\",\"remarks\":\"-\",\"symbol\":\"FAZE3Q\",\"watp\":\"660.26\"},{\"buySell\":\"BUY\",\"clientName\":\"HRTI PRIVATE LIMITED\",\"date\":\"11-Dec-2026\",\"name\":\"Faze Three Limited\",\"qty\":\"150858\",\"remarks\":\"-\",\"symbol\":\"FAZE3Q\",\"watp\":\"645.88\"},{\"buySell\":\"BUY\",\"clientName\":\"JUNOMONETA FINSOL PRIVATE LIMITE"
+ },
+ "/api/reportASM": {
+  "ok": 1,
+  "fail": 0,
+  "codes": [],
+  "sample": "{\"longterm\":{\"data\":[{\"asmSurvIndicator\":\"Stage I\",\"asmTime\":\"11-Dec-2026\",\"companyName\":\"AAA Technologies Limited\",\"isin\":\"INE0D0U01013\",\"series\":null,\"survCode\":\"LTASM - I (13)\",\"survDesc\":\"Long Term Additional Surveillance Measure (LTASM) - Stage I\",\"symbol\":\"AAATECH\",\"srno\":1},{\"asmSurvIndicator\":\"Stage I\",\"asmTime\":\"11-Dec-2026\",\"companyName\":\"Aaa Technologies Limited\",\"isin\":\"INE0D0U01013\",\"series\":null,\"survCode\":\"LTASM - I (13)\",\"survDesc\":\"Long Term Additional Surveillance Measure (LTASM) - Stage I\",\"symbol\":\"AAATECH\",\"srno\":2},{\"asmSurvIndicator\":\"Stage I\",\"asmTime\":\"11-Dec-2026\",\"companyName\":\"Aarey Drugs & Pharmaceuticals Limited\",\"isin\":\"INE198H01019\",\"series\":null,\"survCode\":\"LTASM - I (13)\",\"survDesc\":\"Long Term Additional Surveillance Measure (LTASM) - Stage I\",\"symbol\":\"AAREYDRUGS\",\"srno\":3},{\"asmSurvIndicator\":\"Stage I\",\"asmTime\":\"11-Dec-2026\",\"companyName\":\"Aastha Spintex Limited\",\"isin\":\"INE2FMX01012\",\"series\":null,\"survCode\":\"LTASM - I (13)\",\"survDesc\":\"Long Term Additional Surveillance Measure (LTASM) - Stage I\",\"symbol\":\"AASTHA\",\"srno\":4},{\"asmSurvIndicator\":\"Stage I\",\"asmTime\":\"11-Dec-2026\",\"companyName\":\"Aatmaj Healthcare Limited\",\"isin\":\"INE0OB201016\",\"series\":null,\"survCode\":\"LTASM - I (13)\",\"survDesc\":\"Long Term Additional Surveillance Measure (LTASM) - Stage I\",\"symbol\":\"AATMAJ\",\"srno\":5},{\"asmSurvIndicator\":\"Stage I\",\"asmTime\":\"11-Dec-2026\",\"companyName\":\"Abha Power and Steel Limited\",\"isin\":\"INE0UYG01015\",\"series\":null,\"survCode\":\"LTASM - I (13)"
+ },
+ "/api/reportGSM": {
+  "ok": 1,
+  "fail": 0,
+  "codes": [],
+  "sample": "[{\"companyName\":\"AGS Transact Technologies Limited\",\"gsmStage\":\"LXII\",\"gsmTime\":\"11-Dec-2026 08:09:02\",\"isin\":\"INE583L01014\",\"survCode\":\"IBC - Receipt & GSM 0 (62)\",\"survDesc\":\"Insolvency and Bankruptcy Code (IBC) - Receipt of Disclosure or Recommenced scrip and GSM stage 0\",\"symbol\":\"AGSTRA\",\"srno\":1},{\"companyName\":\"Ankit Metal & Power Limited\",\"gsmStage\":\"LXII\",\"gsmTime\":\"11-Dec-2026 08:09:02\",\"isin\":\"INE106I01010\",\"survCode\":\"IBC - Receipt & GSM 0 (62)\",\"survDesc\":\"Insolvency and Bankruptcy Code (IBC) - Receipt of Disclosure or Recommenced scrip and GSM stage 0\",\"symbol\":\"ANKITMETAL\",\"srno\":2},{\"companyName\":\"Aqylon Nexus Limited\",\"gsmStage\":\"L\",\"gsmTime\":\"11-Dec-2026 08:09:02\",\"isin\":\"INE416A01051\",\"survCode\":\"LTASM I & GSM 0 (50)\",\"survDesc\":\"LTASM Stage I and GSM Stage 0\",\"symbol\":\"AQYLON\",\"srno\":3},{\"companyName\":\"Amit Spinning Industries Limited\",\"gsmStage\":\"VI\",\"gsmTime\":\"11-Dec-2026 08:09:02\",\"isin\":\"INE988A01026\",\"survCode\":\"GSM - VI (6)\",\"survDesc\":\"Graded Surveillance Measure - Stage VI\",\"symbol\":\"ASIL\",\"srno\":4},{\"companyName\":\"ATN International Limited\",\"gsmStage\":\"VI\",\"gsmTime\":\"11-Dec-2026 08:09:02\",\"isin\":\"INE803A01027\",\"survCode\":\"GSM - VI (6)\",\"survDesc\":\"Graded Surveillance Measure - Stage VI\",\"symbol\":\"ATNINTER\",\"srno\":5},{\"companyName\":\"Balkrishna Paper Mills Limited\",\"gsmStage\":\"XXXVI\",\"gsmTime\":\"11-Dec-2026 08:09:02\",\"isin\":\"INE875R01011\",\"survCode\":\"ESM I & GSM 0 (36)\",\"survDesc\":\"ESM Stage I and GSM Stage 0\",\"symbol\":\"BALKRISHNA\",\"srno\":6},{\"compan"
+ },
+ "/api/results-comparision": {
+  "ok": 399,
+  "fail": 1,
+  "codes": [
+   403
+  ],
+  "sample": "{\"resCmpData\":null,\"bankNonBnking\":\"-\"}"
+ },
+ "results_parsed": {
+  "with_figures": 277,
+  "tried": 400,
+  "cached": 2641,
+  "example": {
+   "20MICRONS": {
+    "res_end": "2024-12-31",
+    "sg": 22.7,
+    "pg": 0.8,
+    "eps_ttm": 15.25,
+    "npm_q": 5.4,
+    "at": "2026-12-08"
+   }
+  }
+ },
+ "/api/equity-stockIndices": {
+  "ok": 0,
+  "fail": 8,
+  "codes": [
+   404,
+   404,
+   404,
+   404,
+   404
+  ]
+ },
+ "_run": {
+  "at": "2026-12-13 00:42 IST",
+  "mode": "full",
+  "seconds": 1598
+ }
+}
