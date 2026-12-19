@@ -82,7 +82,7 @@ TEMPLATE = r"""
     <button type="button" id="sortd" class="tog sel" title="Reverse the order" style="cursor:pointer"></button>
   </div>
   <div class="tools" id="logbar" style="display:none">
-    <label class="tog">Rule <select id="lg_set" class="sel"><option value="by">Weekly momentum breakout (Buy criteria rule, breadth &gt; 60%)</option><option value="by50">Weekly momentum breakout, breadth &gt; 50%</option><option value="by0">Weekly momentum breakout, no market filter</option><option value="tt8">Trend Template 8/8</option><option value="tt7">Trend Template 7/8</option><option value="tte">Stage 2 start (early)</option><option value="t3">3-touch breakouts (all)</option><option value="t3s">3-touch breakouts (strong only)</option></select></label>
+    <label class="tog">Rule <select id="lg_set" class="sel"><option value="by">Weekly momentum breakout (Buy criteria rule, breadth &gt; 60%)</option><option value="by50">Weekly momentum breakout, breadth &gt; 50%</option><option value="by0">Weekly momentum breakout, no market filter</option><option value="tt8">Trend Template 8/8</option><option value="tt7">Trend Template 7/8</option><option value="tte">Stage 2 start (early)</option><option value="t3">3-touch breakouts (all)</option><option value="t3s">3-touch breakouts (strong only)</option><option value="t3b">3-touch breakouts: best strategy (strong + wave 3 + breadth &gt; 50%)</option></select></label>
     <label class="tog">Show <select id="lg_st" class="sel"><option value="">All trades</option><option value="open">Still open</option><option value="closed">Closed</option><option value="win">Closed with a profit</option><option value="loss">Closed with a loss</option></select></label>
     <label class="tog">Entry year <select id="lg_y" class="sel"><option value="">All</option></select></label>
     <label class="tog">Stock <input type="search" id="lg_q" placeholder="e.g. HFCL" style="width:110px"></label>
@@ -106,6 +106,9 @@ TEMPLATE = r"""
     <label class="tog">Breakout volume <select id="ap_vol" class="sel"><option value="2">≥ 2× its 20-wk average</option><option value="sd">&gt; average + 2 std dev (strict)</option><option value="">any</option></select></label>
     <label class="tog">RS at breakout <select id="ap_rs" class="sel"><option value="">any</option><option value="70">70+</option><option value="80">80+</option><option value="90">90+</option></select></label>
     <label class="tog">Show trades <select id="ap_span" class="sel"><option value="91">last 3 months</option><option value="">all 2 years</option></select></label>
+  </div>
+  <div class="tools" id="t3bar" style="display:none">
+    <label class="tog"><input type="checkbox" id="t3best"> <b>Best strategy only</b>: strong breakout + Elliott rising wave 3 + market breadth above 50%</label>
   </div>
   <div class="tools" id="smcbar" style="display:none">
     <label class="tog">Target <select id="smc_tg" class="sel"><option value="3">3R (3 × risk)</option><option value="2">2R (2 × risk)</option></select></label>
@@ -199,6 +202,8 @@ const NAME = ["Name (A–Z)", r=>r.sym, 1], RS = ["Relative strength (RS)", r=>r
 const TT = since => [["Default (leaders first)", null, 1], ["Entry date", r=>r.tr&&r.tr.ed, -1], RS, ["Gain", r=>r.tr&&r.tr.g, -1], ["Max gain since entry", r=>r.tr&&r.tr.mx, -1],
   ["Exit date", r=>r.tr&&r.tr.xd, -1], ["Nearest 52-week high", r=>r.hi, -1], ["Above 52-week low", r=>r.lo, -1], ["Room above the 50-day MA", r=>r.room, 1],
   ...(since ? [["Passing all 8 since", r=>r.since, -1]] : []), ["Price", r=>r.price, -1], NAME];
+const t3bEl = document.getElementById("t3best");
+if (t3bEl){ t3bEl.checked = (localStorage.getItem("azh:t3best") ?? "1") === "1"; t3bEl.onchange = () => { try { localStorage.setItem("azh:t3best", t3bEl.checked ? "1" : "0"); } catch(e){} draw(); }; }
 const SORTS = {
   open: [["Default", null, 1], ["Signal date", r=>r.sd, -1], RS, ["Gain now", r=>r.gain, -1], ["Max gain since entry", r=>r.best, -1], ["Risk %", r=>r.risk, 1],
          ["Room to the trailing stop", r=>r.room, 1], ["Breakout week gain", r=>r.wkg, -1], ["Quality grade", r=>r.grade, 1], NAME],
@@ -447,11 +452,13 @@ const lg = id => document.getElementById(id);
 function logRows(){
   if (!LOG) return [];
   const set = lg("lg_set").value, st = lg("lg_st").value, y = lg("lg_y").value, q = lg("lg_q").value.trim().toUpperCase();
-  const src = LOG[set==="t3s" ? "t3" : set] || [];
+  const src = LOG[set==="t3s" || set==="t3b" ? "t3" : set] || [];
   const rows = [];
   for (const a of src){
     const r = {sym:a[0], name:LOG.names[a[0]]||"", ed:a[1], ep:a[2], xd:a[3], xp:a[4], g:a[5], mx:a[6], why:a[7], days:a[8], strong:set.startsWith("t3") && !!a[9], br:set.startsWith("by") ? a[9] : null};
     if (set==="t3s" && !r.strong) continue;
+    if (set==="t3b" && !a[12]) continue;
+    r.best = set.startsWith("t3") && !!a[12]; r.ew = set.startsWith("t3") ? a[10] : null;
     if (st==="open" && r.xd) continue;
     if (st==="closed" && !r.xd) continue;
     if (st==="win" && !(r.xd && r.g > 0)) continue;
@@ -482,7 +489,7 @@ function drawLog(t, hint){
     Every entry and exit the rule made in the last 2 years, with the same entry and exit rules as the tabs. Open trades show today's price. ${weekly ? "Held is in weeks." : "Held is in trading days."} Costs are not included.`;
   const shown = rows.slice(0, logN);
   t.innerHTML = `<thead><tr><th class="l">Stock</th><th>Entry date</th><th>Entry</th><th>Exit date</th><th>Exit / now</th><th>Gain</th><th>Max gain</th><th>Held</th><th class="l">Exit reason</th></tr></thead><tbody>${shown.map(r=>`<tr>
-    ${nm(r)}<td>${dl(r.ed)}${r.strong?'<span class="new">strong</span>':""}${r.br!=null?`<small class="mut" style="display:block">breadth ${r.br}%</small>`:""}</td><td>₹${fmt(r.ep)}</td><td>${r.xd?dl(r.xd):'<span class="new">open</span>'}</td>
+    ${nm(r)}<td>${dl(r.ed)}${r.best?'<span class="new">best</span>':r.strong?'<span class="new">strong</span>':""}${r.ew?`<small class="mut" style="display:block">Elliott: ${esc(r.ew)}</small>`:""}${r.br!=null?`<small class="mut" style="display:block">breadth ${r.br}%</small>`:""}</td><td>₹${fmt(r.ep)}</td><td>${r.xd?dl(r.xd):'<span class="new">open</span>'}</td>
     <td>₹${fmt(r.xp)}${r.xd?"":'<small class="mut" style="display:block">now</small>'}</td><td>${pc(r.g)}</td><td>${pc(r.mx)}</td><td>${r.days}${weekly?" wk":" d"}</td><td class="l">${esc(r.why||(r.xd?"":"–"))}</td></tr>`).join("") || '<tr><td colspan="9" class="mut">No trades match.</td></tr>'}</tbody>`;
   more.innerHTML = rows.length > logN ? `<button type="button" class="sel" style="cursor:pointer" id="lg_more">Show ${Math.min(500, rows.length-logN)} more (${rows.length-logN} hidden)</button>` : "";
   if (lg("lg_more")) lg("lg_more").onclick = () => { logN += 500; draw(); };
@@ -501,6 +508,7 @@ function draw(){
   lg("ttebar").style.display = view === "tte" ? "" : "none";
   lg("apbar").style.display = view === "ap" ? "" : "none";
   lg("smcbar").style.display = view === "smc" ? "" : "none";
+  lg("t3bar").style.display = view === "t3" ? "" : "none";
   lg("cprbar").style.display = view === "cpr" ? "" : "none";
   hint.style.maxWidth = (view === "ap" || view === "tte" || view === "smc" || view === "cpr") ? "none" : "";
   document.querySelectorAll("#clean,#qab,#risk").forEach(e=>e.closest("label").style.display = view==="log" || view==="cpr" || ((view==="tte" || view==="ap" || view==="smc") && e.id!=="risk") ? "none" : "");
@@ -568,10 +576,14 @@ function draw(){
     const T = D.t3 || {brk:[], near:[]};
     const tl = r => `${r.touches} touches: ${r.tdates.map(d=>dl(d)).join(", ")} · ${r.span} weeks from the top ₹${fmt(r.top)} (${dl(r.top_d)})`;
     if (view==="t3"){
-      const allr = T.brk.filter(keep), rows = srt(allr.filter(r=>r.alive || r.xd)), gone = allr.length - rows.length;
-      hint.innerHTML = statBox((T.stats||{}).all, "All 3-touch breakouts") + statBox((T.stats||{}).strong, "Strong ones only") + (gone ? `${gone} breakouts are hidden. ` : "") + "Weekly close above a falling trendline that started at a major top and was touched at least 3 times over 6+ months (like E2E in May 2026). <b>Strong</b> = breakout week up 8%+ and RS in the top 40%: in testing these did about twice as well (47% won, about +12% per trade vs +6.6% for all). Stop-loss = breakout-week low; trailing stop = 10-week average.";
+      const bestOnly = lg("t3best").checked;
+      const allr = T.brk.filter(keep).filter(r=>!bestOnly || r.best), rows = srt(allr.filter(r=>r.alive || r.xd)), gone = allr.length - rows.length;
+      const brNow = T.breadth, need = T.best_breadth || 50;
+      hint.innerHTML = statBox((T.stats||{}).best, "Best strategy: strong + Elliott wave 3 + breadth > " + need + "%") +
+        `<p class="sub" style="margin:0 0 8px">Market breadth now <b>${brNow ?? "–"}%</b>: ${brNow!=null && brNow > need ? '<span class="ok">new best-strategy entries allowed</span>' : '<span class="bad">below ' + need + '%, so no new best-strategy entries</span>'}. In testing (2 years): about +11% per trade, 49% won, vs +6.4% for strong and +2.2% for all breakouts.</p>` +
+        (bestOnly ? "" : statBox((T.stats||{}).all, "All 3-touch breakouts") + statBox((T.stats||{}).strong, "Strong ones only")) + (gone ? `${gone} breakouts are hidden. ` : "") + "Weekly close above a falling trendline that started at a major top and was touched at least 3 times over 6+ months (like E2E in May 2026). <b>Strong</b> = breakout week up 8%+ and RS in the top 40%: in testing these did about twice as well (47% won, about +12% per trade vs +6.6% for all). Stop-loss = breakout-week low; trailing stop = 10-week average.";
       t.innerHTML = `<thead><tr><th class="l">Stock</th><th>Breakout week</th><th>Line at breakout</th><th>Entry (close)</th><th>Week</th><th>RS</th><th>Stop-loss</th><th>Trailing stop</th><th>Now / exit</th><th>Gain</th><th>Qty</th><th class="l">Trendline</th></tr></thead><tbody>${rows.map(r=>`<tr>
-        ${nm(r)}<td>${dl(r.bd)}${r.forming?'<span class="new form">forming</span>':r.ago===0?'<span class="new">new</span>':""}${r.strong?'<span class="new">strong</span>':""}</td>
+        ${nm(r)}<td>${dl(r.bd)}${r.forming?'<span class="new form">forming</span>':r.ago===0?'<span class="new">new</span>':""}${r.best?'<span class="new">best</span>':r.strong?'<span class="new">strong</span>':""}${r.ew?`<small class="mut" style="display:block">Elliott: ${esc(r.ew)}${r.br!=null?" · breadth "+r.br+"%":""}</small>`:""}</td>
         <td>₹${fmt(r.lvl)}</td><td>₹${fmt(r.entry)}</td><td>${pc(r.wk)}</td><td>${r.rs??"–"}</td><td>₹${fmt(r.sl)}</td><td><b>₹${fmt(r.trail)}</b>${r.alive?"":'<small class="bad" style="display:block">closed below: exit</small>'}</td>
         <td>${r.xd ? `₹${fmt(r.xp)}<small class="bad" style="display:block">exited ${dl(r.xd)} (${esc(r.why||"")})</small>` : `₹${fmt(r.price)}<small class="mut" style="display:block">now</small>`}</td><td>${pc(r.xd ? r.xg : r.gain)}${r.mx!=null?`<small class="mut" style="display:block">max ${r.mx>0?"+":""}${fmt(r.mx,1)}%</small>`:""}</td><td>${r.xd ? "–" : qty(r.price, r.trail)}</td><td class="l" style="white-space:normal;min-width:240px;font-size:.8rem">${esc(tl(r))}</td></tr>`).join("") || '<tr><td colspan="12" class="mut">No 3-touch trendline breakouts in the last 26 weeks.</td></tr>'}</tbody>`;
     } else {

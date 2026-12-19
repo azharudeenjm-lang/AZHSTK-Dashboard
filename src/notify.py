@@ -29,7 +29,7 @@ from .config import CACHE
 
 STATE = "notify_state.json"
 FILE = "alerts.txt"
-KEYWORDS = {"cpr", "filter", "quiet", "summary", "timezone", "near", "buy", "stage2", "breadth", "hold"}
+KEYWORDS = {"trendline", "cpr", "filter", "quiet", "summary", "timezone", "near", "buy", "stage2", "breadth", "hold"}
 
 
 # ---------------------------------------------------------------- rules
@@ -128,6 +128,8 @@ def parse(text, extra=()):
                 cfg["near"] = float(lw[1].rstrip("%"))
             elif k == "cpr":
                 rules.append({"t": "cpr_signals"})
+            elif k == "trendline":
+                rules.append({"t": "t3_signals"})
             elif k in ("buy", "stage2"):
                 what = lw[1] if len(lw) > 1 else "signals"
                 if what not in ("signals", "signal", "exits", "exit"):
@@ -340,6 +342,13 @@ def run(px, stocks, ld, lw, by_page, by_rec, tt_page, intraday=False, demo=False
                 tr = e.get("tr") or {}
                 if tr.get("xd") == last_day and not intraday:
                     once(f"s2x:{e['sym']}:{tr['xd']}", f"🔴 Stage 2 EXIT: {e['sym']} at ₹{_f(tr.get('xp'))} ({'+' if (tr.get('g') or 0) > 0 else ''}{_f(tr.get('g'), 1)}%) · {tr.get('why') or 'closed below the 50-day MA'}{lk(e['sym'])}")
+        elif t == "t3_signals":
+            for x in ((by_page.get("t3") or {}).get("brk") or []):
+                if x.get("best") and x.get("ago") == 0:
+                    tag = "forming" if x.get("forming") else "confirmed"
+                    once(f"t3b:{x['sym']}:{x['bd']}:{tag}",
+                         f"🟢 Trendline breakout, best strategy ({tag}): {x['sym']} ₹{_f(x['price'])} · broke the 3-touch line at ₹{_f(x['lvl'])} · "
+                         f"stop ₹{_f(x['sl'])} (breakout-week low), then the 10-week average · RS {x.get('rs')} · Elliott {x.get('ew')} · breadth {x.get('br')}%{lk(x['sym'])}")
         elif t == "cpr_signals":
             for x in by_page.get("cpr_trig") or []:
                 once(f"cpr:{x['sym']}:{x['k']}:{x['d']}", f"🟢 {x['k']}: {x['sym']} ₹{_f(x['e'])} · stop ₹{_f(x['stop'])} · target ₹{_f(x['tgt'])}{lk(x['sym'])}")
