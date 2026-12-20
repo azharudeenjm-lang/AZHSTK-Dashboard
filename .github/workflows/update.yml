@@ -2,11 +2,21 @@ name: Update dashboard
 
 on:
   schedule:
+    # India (NSE)
     - cron: "45 11 * * 1-5"   # 5:15 PM IST, Mon-Fri, after market close (full refresh)
     - cron: "15,45 4-9 * * 1-5"   # every 30 min, 9:45 AM - 3:15 PM IST: quick intraday refresh
     - cron: "30 3 * * 6"      # 9:00 AM IST Saturday: weekly fundamentals refresh
+    # US (NYSE / Nasdaq). GitHub cron is UTC; US clocks shift an hour for daylight saving.
+    - cron: "30 21 * * 1-5"   # 4:30 PM New York in winter (5:30 PM in summer), after the close: full refresh
+    - cron: "45 15,17,19 * * 1-5"   # every 2 hours during US hours: quick intraday refresh (~25 min for ~5,700 stocks)
+    - cron: "0 6 * * 6"       # Saturday: weekly US fundamentals refresh
   workflow_dispatch:
     inputs:
+      market:
+        description: "Market"
+        type: choice
+        options: [India, US]
+        default: India
       intraday:
         description: "Quick intraday refresh (today's prices only)"
         type: boolean
@@ -29,13 +39,17 @@ permissions:
   issues: write        # reads your "Alert: ..." issues and notes on them when an alert is sent
 
 concurrency:
-  group: dashboard
+  group: dashboard     # one run at a time, so the India and US runs never publish over each other
   cancel-in-progress: false
+
+env:
+  # which market this run is for: US schedules and "US" in the Run workflow menu; India otherwise
+  MARKET: ${{ (github.event.schedule == '30 21 * * 1-5' || github.event.schedule == '45 15,17,19 * * 1-5' || github.event.schedule == '0 6 * * 6' || inputs.market == 'US') && 'us' || 'in' }}
 
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event.schedule == '15,45 4-9 * * 1-5' && 25 || 300 }}
+    timeout-minutes: ${{ github.event.schedule == '15,45 4-9 * * 1-5' && 25 || github.event.schedule == '45 15,17,19 * * 1-5' && 60 || 300 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -46,12 +60,19 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      # Keeps the universe, sector map and fundamentals between runs
+      # Keeps the universe, sector map and fundamentals between runs (India and US separately)
       - uses: actions/cache@v4
+        if: env.MARKET == 'in'
         with:
           path: data/cache
           key: cache-${{ github.run_id }}
           restore-keys: cache-
+      - uses: actions/cache@v4
+        if: env.MARKET == 'us'
+        with:
+          path: data/cache/us
+          key: uscache-${{ github.run_id }}
+          restore-keys: uscache-
 
       - name: Run pipeline
         env:
@@ -66,24 +87,41 @@ jobs:
           ALERTS_TOKEN: ${{ secrets.ALERTS_TOKEN }}   # needed only with ALERTS_REPO: a token with Issues read/write on that repo
         run: |
           ARGS=""
-          if [ "${{ github.event.schedule }}" = "30 3 * * 6" ]; then ARGS="--fundamentals --backtest"; fi
+          if [ "${{ github.event.schedule }}" = "30 3 * * 6" ] || [ "${{ github.event.schedule }}" = "0 6 * * 6" ]; then ARGS="--fundamentals --backtest"; fi
           if [ "${{ inputs.fundamentals }}" = "true" ]; then ARGS="$ARGS --fundamentals"; fi
           if [ "${{ inputs.backtest }}" = "true" ]; then ARGS="$ARGS --backtest"; fi
           if [ "${{ inputs.buy_backtest }}" = "true" ]; then ARGS="$ARGS --buy-backtest"; fi
-          if [ "${{ github.event.schedule }}" = "15,45 4-9 * * 1-5" ] || [ "${{ inputs.intraday }}" = "true" ]; then ARGS="--intraday"; fi
-          python -u run.py $ARGS
+          if [ "${{ github.event.schedule }}" = "15,45 4-9 * * 1-5" ] || [ "${{ github.event.schedule }}" = "45 15,17,19 * * 1-5" ] || [ "${{ inputs.intraday }}" = "true" ]; then ARGS="--intraday"; fi
+          echo "market: $MARKET, options: $ARGS"
+          python -u run.py --market "$MARKET" $ARGS
 
       # Publish to a separate "gh-pages" branch as one fresh commit each time,
       # so the repository doesn't grow by megabytes every day and your own
-      # edits on main can never clash with the bot.
+      # edits on main can never clash with the bot. Each market replaces only
+      # its own pages: India the site root, the US the us/ folder.
       - name: Publish page
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cd docs
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          rm -rf _old _site && mkdir _site
+          git clone -q --depth 1 -b gh-pages "$URL" _old || mkdir -p _old
+          rm -rf _old/.git
+          if [ "$MARKET" = "in" ]; then
+            cp -a docs/. _site/
+            for m in us ksa; do
+              rm -rf "_site/$m"
+              if [ -d "_old/$m" ]; then cp -a "_old/$m" "_site/$m"; fi
+            done
+          else
+            cp -a _old/. _site/
+            rm -rf "_site/$MARKET"
+            cp -a "docs/$MARKET" "_site/$MARKET"
+          fi
+          cd _site
           touch .nojekyll
           git init -q
           git checkout -q -b gh-pages
           git add -A
-          git -c user.name="dashboard-bot" -c user.email="dashboard-bot@users.noreply.github.com" commit -q -m "Dashboard $(date -u +%F)"
-          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" gh-pages
+          git -c user.name="dashboard-bot" -c user.email="dashboard-bot@users.noreply.github.com" commit -q -m "Dashboard $MARKET $(date -u +%F)"
+          git push -q -f "$URL" gh-pages
