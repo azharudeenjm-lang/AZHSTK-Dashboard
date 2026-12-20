@@ -42,6 +42,32 @@ exact rules for whichever timeframe you are viewing under "How each zone is deci
 After that it updates on its own: prices, RRG and news every weekday at 5:15 PM IST,
 fundamentals every Saturday morning.
 
+## US market (and later others)
+
+The same site has an **India | US** switch at the top of every page. India stays at
+the site root; the US lives under `/us/` (for example `.../AZHSTK-Dashboard/us/`).
+
+- Stocks: every common stock listed on NYSE, Nasdaq and NYSE American (~5,700), from
+  Nasdaq Trader's symbol directory. ETFs, funds, warrants, rights, units, preferreds
+  and SPAC shells are left out.
+- Sectors: Yahoo's 11 sectors (Technology, Financial Services, Healthcare, ...), from
+  Yahoo's screener; your fixes go in `data/sector_overrides_us.csv`.
+- Benchmark: S&P 500. Sector charts link to the SPDR sector funds (XLK, XLF, ...).
+- Liquid = $10 million+ average daily traded value. Backtest costs 0.1% round trip.
+- Schedule (UTC cron, US clocks shift with daylight saving): full run 21:30 UTC
+  Mon-Fri (after the close), intraday refresh at 15:45, 17:45 and 19:45 UTC, fundamentals
+  Saturday 06:00 UTC. Run it by hand from Actions > Update dashboard > Run workflow and
+  pick **US** in the Market menu.
+- India-only for now: halal check, NSE ownership/pledge alerts, circuit bands, TAM
+  screener, Themes, WhatsApp/Telegram alerts.
+
+On a computer: `python run.py --market us` (add `--demo` for fake data).
+
+Adding a market (for example Saudi Arabia): add an entry to `MARKETS` in
+`src/config.py` (Yahoo suffix `.SR`, benchmark `^TASI.SR`, time zone, a `W-THU` week),
+write a universe builder like `src/universe_us.py`, add a wording list in
+`src/localize.py`, list it in `LIVE_MARKETS`, and add its schedule to the workflow.
+
 ## Run it on a computer instead
 
     pip install -r requirements.txt

@@ -3,7 +3,16 @@
   python run.py                 # daily: prices, technicals, RRG, news
   python run.py --fundamentals  # also refresh fundamentals (run weekly)
   python run.py --demo          # offline test with synthetic data
+  python run.py --market us     # US market (pages go to docs/us/); India is the default
 """
+import os
+import sys
+# the market must be known before src.config is imported, because every module reads it from there
+for _i, _a in enumerate(sys.argv):
+    if _a == "--market" and _i + 1 < len(sys.argv):
+        os.environ["MARKET"] = sys.argv[_i + 1]
+    elif _a.startswith("--market="):
+        os.environ["MARKET"] = _a.split("=", 1)[1]
 import argparse
 from datetime import datetime, timedelta, timezone
 import math
@@ -15,7 +24,8 @@ import pandas as pd
 from src import (analytics, backtest, backtest_page, dashboard, earnings, fib, levels, levels_page, profiles, pwa,
                  screener_page, series, setups, setups_page, signals, strength, watchlist_page, zones, zones_page)
 import json
-from src.config import BENCHMARK, DOCS, NEWS_TOP_MOVERS
+from src.config import BENCHMARK, DOCS, INDIA, MARKET, MARKETS, MKT, NEWS_TOP_MOVERS
+from src.config import SFX, TZ_LABEL, WEEK_END, now_mkt
 
 
 def clean(o):
@@ -38,17 +48,24 @@ def main():
     ap.add_argument("--backtest", action="store_true", help="rerun the weekly zone backtest (slow, weekly)")
     ap.add_argument("--buy-backtest", action="store_true", help="backtest the Buy criteria from 2020 (downloads ~7 years of daily prices)")
     ap.add_argument("--intraday", action="store_true", help="market-hours refresh: today's prices only, cached history")
+    ap.add_argument("--market", default=MARKET, choices=sorted(MARKETS), help="which market to build (default: in)")
     a = ap.parse_args()
     t0 = time.time()
+    print(f"market: {MKT['name']} ({MARKET}), benchmark {BENCHMARK}, pages -> {DOCS}")
+    DOCS.mkdir(parents=True, exist_ok=True)
 
     if a.demo:
         from src.demo import make_demo
         universe, px, fund, news, mover_news = make_demo(BENCHMARK)
     else:
-        from src import fundamentals, news as newsmod, prices, universe as uni
+        from src import fundamentals, news as newsmod, prices
+        if INDIA:
+            from src import universe as uni
+        else:
+            from src import universe_us as uni
         fund = fundamentals.load()
         print("1/5 universe")
-        universe = uni.build_universe(fund)
+        universe = uni.build_universe(fund) if INDIA else uni.build_universe(fund, reuse=a.intraday)
         print(f"  {len(universe)} stocks, {universe['sector'].nunique()} sectors")
 
         print("2/5 prices")
@@ -64,7 +81,7 @@ def main():
             print("3/5 fundamentals")
             # liquid names first, so the useful ones are done if we hit limits
             tv = (close * volume).rolling(20).mean().iloc[-1].sort_values(ascending=False)
-            order = [t[:-3] for t in tv.index if t.endswith(".NS")]
+            order = [t[:-3] for t in tv.index if t.endswith(SFX)]
             order += [s for s in universe["symbol"] if s not in set(order)]
             fund = fundamentals.refresh(order, max_calls=a.max_fund)
             universe = uni.build_universe(fund)  # re-map sectors with fresh Yahoo data
@@ -99,12 +116,12 @@ def main():
     tick = universe["ticker"].tolist()
     zd, dates_d, lb_d, hd = zones.build_zones(px["Close"], px["High"], px["Low"], tick, "d", history=True, opens=px.get("Open"))
     zw, dates_w, lb_w, hw = zones.build_zones(px["Close"], px["High"], px["Low"], tick, "w", history=True, opens=px.get("Open"))
-    today = datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d")
+    today = now_mkt().strftime("%Y-%m-%d")
     asof = px["Close"].index[-1].strftime("%Y-%m-%d")
     partial = bool(dates_w) and dates_w[-1] > today      # this week's Friday hasn't come yet
     zrows = []
     for s in stocks:
-        t = s["sym"] + ".NS"
+        t = s["sym"] + SFX
         if t in zd:
             zrows.append({"sym": s["sym"], "name": s["name"], "sector": s["sector"],
                           "liquid": s["liquid"], "price": s.get("price"), "r1d": s.get("r1d"), "r1w": s.get("r1w"),
@@ -120,21 +137,27 @@ def main():
                 row = lv.setdefault(t, {"sig": []})
                 if "At Fibonacci support" not in row["sig"]:
                     row["sig"].append("At Fibonacci support")
-    liq = pd.Series({s["sym"] + ".NS": bool(s["liquid"]) for s in stocks})
+    liq = pd.Series({s["sym"] + SFX: bool(s["liquid"]) for s in stocks})
     rs = strength.rs_rank(px["Close"].drop(columns=[BENCHMARK], errors="ignore"), liq)
     reg = strength.regime(px["Close"], BENCHMARK, liq)
-    earn = {} if a.demo else earnings.fetch()
+    if a.demo:
+        earn = {}
+    elif INDIA:
+        earn = earnings.fetch()
+    else:
+        from src import earnings_us
+        earn = earnings_us.fetch()
     if a.demo:   # a few fake dates so the warning can be seen
         earn = {s["sym"]: (datetime.now() + timedelta(days=5 + i)).strftime("%Y-%m-%d") for i, s in enumerate(stocks[:40:3])}
     print(f"  market regime: {reg['state']} (score {reg['score']})")
-    _ist = datetime.now(timezone(timedelta(hours=5, minutes=30)))
-    if a.intraday and asof == today and (9, 15) <= (_ist.hour, _ist.minute) <= (15, 45):   # market open: show the refresh time
-        reg["live"] = datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%I:%M %p IST").lstrip("0")
+    _ist = now_mkt()
+    if a.intraday and asof == today and MKT["open"] <= (_ist.hour, _ist.minute) <= (MKT["close"][0], MKT["close"][1] + 15):   # market open: show the refresh time
+        reg["live"] = now_mkt().strftime("%I:%M %p " + TZ_LABEL).lstrip("0")
     (DOCS / "regime.json").write_text(json.dumps(clean(reg)), encoding="utf-8")
     volx = {s["sym"]: s.get("vol_x") for s in stocks}
     lrows = []
     for r in zrows:
-        t = r["sym"] + ".NS"
+        t = r["sym"] + SFX
         if t in ld or t in lw:
             lrows.append({**{k: r[k] for k in ("sym", "name", "sector", "liquid", "price", "r1d", "r1w", "r1m")},
                           "zd": r["d"]["zone"], "zw": (r.get("w") or {}).get("zone"),
@@ -150,7 +173,7 @@ def main():
     su, mon = setups.build(px, universe, zd, zw, ld, lw, sectors, rs, reg, earn, fibs)
     srows = []
     for s in stocks:
-        t = s["sym"] + ".NS"
+        t = s["sym"] + SFX
         if t in su:
             srows.append({"sym": s["sym"], "name": s["name"], "sector": s["sector"], "liquid": s["liquid"],
                           "price": s.get("price"), **su[t]})
@@ -158,7 +181,7 @@ def main():
     watchlist_page.render()
     print("   screener")
     circuit = {}
-    if not a.demo:
+    if not a.demo and INDIA:          # NSE circuit limits; US stocks have none
         try:
             from src.nse_eod import price_bands
             circuit = price_bands()
@@ -186,6 +209,8 @@ def main():
     from src import ownership, fundamentals as fundm
     last_px = {s_["sym"]: s_.get("price") for s_ in stocks}
     try:
+        if not INDIA:
+            raise RuntimeError("NSE-only (insider, pledge and deal data)")
         own_al, own_ev, own_facts = ownership.build(pairs, dates_d, dates_w, last_px,
                                                     fetch=not a.demo and not a.intraday, demo=a.demo)
     except Exception as e:
@@ -201,6 +226,8 @@ def main():
         nse_f = {s_["sym"]: {"sg": round(rnd.uniform(-20, 40), 1), "pg": round(rnd.uniform(-50, 80), 1),
                              "eps_ttm": round(rnd.uniform(-5, 80), 2), "npm_q": round(rnd.uniform(-5, 25), 1),
                              "res_end": "2026-06-30"} for s_ in stocks}
+    elif not INDIA:
+        nse_f = {}                         # US: Yahoo fundamentals only
     elif a.intraday:
         nse_f = fundm.load_nse()
         if not nse_f:                      # first run ever: start the results cache with the most traded stocks
@@ -220,6 +247,8 @@ def main():
     fu = fundm.combine(stocks, fund, nse_f, own_facts)
     hl = {}
     try:            # halal check for the stock pop-up (NIFTY500 Shariah index + business screen)
+        if not INDIA:
+            raise RuntimeError("India only for now (uses the NIFTY 500 Shariah list)")
         from src import halal
         hl_lists = halal.refresh(demo=a.demo, intraday=a.intraday)
         if a.demo and not hl_lists.get("sh500"):
@@ -229,7 +258,7 @@ def main():
         for sym_, h_ in hl.items():          # screener conditions
             if h_["s"] in ("ok", "unk"):
                 for tf_ in ("d", "w"):
-                    sg[tf_].setdefault(sym_ + ".NS", {}).update({"hl_nofail": 1, **({"hl_ok": 1} if h_["s"] == "ok" else {})})
+                    sg[tf_].setdefault(sym_ + SFX, {}).update({"hl_nofail": 1, **({"hl_ok": 1} if h_["s"] == "ok" else {})})
     except Exception as e:
         print(f"  ! halal check skipped: {str(e)[:120]}")
     by_rec, tp, tt_rec = {}, None, {}
@@ -307,6 +336,8 @@ def main():
         by_rec = {}
     # TAM screener: seven scanners + strict filter, refreshed on every update
     try:
+        if not INDIA:
+            raise RuntimeError("India only")
         from src import tam, tam_page
         tp = tam.build(px, stocks, sectors, nws, fu, BENCHMARK, circuit=circuit, intraday=a.intraday,
                        live=reg.get("live"), demo=a.demo)
@@ -319,6 +350,8 @@ def main():
     # Themes tab: structural themes, their baskets, rotation and news history
     th_chips = {}
     try:
+        if not INDIA:
+            raise RuntimeError("India only (the theme baskets are NSE stocks)")
         from src import themes as themesmod, themes_page
         th_list = themesmod.load_themes()
         if a.demo:          # demo symbols are made up: give each theme a slice of them so the page can be checked
@@ -349,7 +382,7 @@ def main():
     secq = {x["sector"]: x.get("q_w") for x in sectors}
     scr_rows = []
     for s_ in stocks:
-        t = s_["sym"] + ".NS"
+        t = s_["sym"] + SFX
         if t not in zd:
             continue
         u = su.get(t, {})
@@ -363,6 +396,8 @@ def main():
     screener_page.render(clean(scr_rows), clean(sg_sym), clean(ser_sym))
     # WhatsApp / Telegram alerts (rules in the ALERTS secret or alerts.txt)
     try:
+        if not INDIA:
+            raise RuntimeError("India only for now")
         from src import notify
         _bp = locals().get("by_page") or {}
         notify.run(px, stocks, ld, lw, _bp, locals().get("by_rec") or {}, _bp.get("tt") or {}, intraday=a.intraday, demo=a.demo)
@@ -370,7 +405,7 @@ def main():
         print(f"  ! alerts skipped: {str(e)[:150]}")
     pwa.write()
     print("   stock profiles")
-    gen = datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%d %b %Y, %I:%M %p IST")
+    gen = now_mkt().strftime("%d %b %Y, %I:%M %p " + TZ_LABEL)
     profiles.write(clean(stocks), clean(sectors), clean({"d": zd, "w": zw}), clean({"d": hd, "w": hw}),
                    clean({"d": ld, "w": lw}), fmap, {"d": dates_d, "w": dates_w}, gen,
                    {"partial": partial, "asof": asof}, clean(su), clean(mon),
@@ -389,10 +424,10 @@ def main():
     if a.backtest:
         print("   backtest (weekly, 10 years)")
         if a.demo:
-            wk = {f: (px[f].resample("W-FRI").last() if f == "Close" else
-                      px[f].resample("W-FRI").max() if f == "High" else
-                      px[f].resample("W-FRI").min() if f == "Low" else
-                      px[f].resample("W-FRI").sum()) for f in ("Close", "High", "Low", "Volume")}
+            wk = {f: (px[f].resample(WEEK_END).last() if f == "Close" else
+                      px[f].resample(WEEK_END).max() if f == "High" else
+                      px[f].resample(WEEK_END).min() if f == "Low" else
+                      px[f].resample(WEEK_END).sum()) for f in ("Close", "High", "Low", "Volume")}
         else:
             wk = backtest.download_weekly(universe["ticker"].tolist(), BENCHMARK)
         backtest_page.render(clean(backtest.run(wk, universe, BENCHMARK)))
@@ -406,11 +441,14 @@ def main():
             print(f"  ! buy criteria backtest failed: {str(e)[:150]}")
     try:
         from src.nse_api import DIAG
-        DIAG["_run"] = {"at": datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d %H:%M IST"),
+        DIAG["_run"] = {"at": now_mkt().strftime("%Y-%m-%d %H:%M " + TZ_LABEL),
                         "mode": "intraday" if a.intraday else "full", "seconds": round(time.time() - t0)}
         (DOCS / "diag.json").write_text(json.dumps(DIAG, indent=1), encoding="utf-8")
     except Exception:
         pass
+    if not INDIA:
+        from src import localize
+        localize.apply(DOCS)
     print(f"done in {time.time() - t0:.0f}s -> {out}")
 
 
