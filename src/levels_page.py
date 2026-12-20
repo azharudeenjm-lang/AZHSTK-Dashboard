@@ -3,12 +3,13 @@ import json
 from datetime import datetime, timedelta, timezone
 
 from .config import DOCS, LEVEL_PARAMS
+from .config import TZ_LABEL, now_mkt
 
 
 def render(payload, charts=None):
     DOCS.mkdir(parents=True, exist_ok=True)
-    ist = datetime.now(timezone(timedelta(hours=5, minutes=30)))
-    payload["generated"] = ist.strftime("%d %b %Y, %I:%M %p IST")
+    ist = now_mkt()
+    payload["generated"] = ist.strftime("%d %b %Y, %I:%M %p " + TZ_LABEL)
     payload["params"] = LEVEL_PARAMS
     blob = json.dumps(payload, separators=(",", ":"), allow_nan=False, default=str).replace("</", "<\\/")
     (DOCS / "levels.html").write_text(TEMPLATE.replace("__DATA__", blob), encoding="utf-8")

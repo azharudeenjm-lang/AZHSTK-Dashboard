@@ -22,8 +22,9 @@ import pandas as pd
 
 from .config import CACHE, SCREENER_EVENT_BARS as NB
 from .nse_api import NSE, num, walk
+from .config import MKT_TZ, SFX
 
-IST = timezone(timedelta(hours=5, minutes=30))
+IST = MKT_TZ
 F = {k: CACHE / f"own_{k}.json" for k in ("pit", "pledge", "deals", "surv", "dlv")}
 KEEP_PIT, KEEP_DEALS = 120, 60
 
@@ -340,9 +341,9 @@ def build(stocks, dates_d, dates_w, prices=None, fetch=True, demo=False):
                 if ago < NB:
                     row[it["e"]] = min(row.get(it["e"], 99), ago)
             if row:
-                events[tf][s + ".NS"] = row
+                events[tf][s + SFX] = row
         for s, f in facts.items():
-            row = events[tf].setdefault(s + ".NS", {})
+            row = events[tf].setdefault(s + SFX, {})
             if f.get("pchg") is not None and f["pchg"] <= -0.5:
                 row["al_pdn"] = 1
             if f.get("pchg") is not None and f["pchg"] >= 0.5:
@@ -352,7 +353,7 @@ def build(stocks, dates_d, dates_w, prices=None, fetch=True, demo=False):
             if f.get("asm"):
                 row["al_asm"] = 1
             if not row:
-                del events[tf][s + ".NS"]
+                del events[tf][s + SFX]
     # standing alerts (not dated events) for the pop-up
     today = _now().strftime("%Y-%m-%d")
     for s, f in facts.items():

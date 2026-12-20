@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 
 from .config import LEVEL_PARAMS, SCREENER_EVENT_BARS, WEEKLY_LIVE
+from .config import TZ, WEEK_END
 
 BULLISH = ["Breakout", "Trendline breakout", "Retest", "At trendline support", "Near support"]
 BEARISH = ["Breakdown", "Trendline breakdown", "Near resistance"]
@@ -30,11 +31,11 @@ ORDER = BULLISH + BEARISH
 
 
 def weekly(close, high, low, volume, today=None):
-    c = close.resample("W-FRI").last()
-    h = high.resample("W-FRI").max()
-    l = low.resample("W-FRI").min()
-    v = volume.resample("W-FRI").sum(min_count=1)
-    today = pd.Timestamp(today or pd.Timestamp.now(tz="Asia/Kolkata").date())
+    c = close.resample(WEEK_END).last()
+    h = high.resample(WEEK_END).max()
+    l = low.resample(WEEK_END).min()
+    v = volume.resample(WEEK_END).sum(min_count=1)
+    today = pd.Timestamp(today or pd.Timestamp.now(tz=TZ).date())
     done = (c.index <= today) | WEEKLY_LIVE   # live: keep the week in progress
     keep = c[done].notna().any(axis=1)
     return [x[done][keep] for x in (c, h, l, v)]

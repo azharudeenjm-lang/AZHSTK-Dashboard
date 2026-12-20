@@ -26,6 +26,7 @@ import numpy as np
 import pandas as pd
 
 from .zones import weekly_bars
+from .config import SFX, TZ, WEEK_END
 
 LOOK_BASE, MIN_GAIN, RS_MIN, NEAR_HI, TRAIL_N = 12, 0.08, 0.80, 0.95, 10
 BREADTH_MIN = 0.60       # live rule; the page also shows 0.50 and no filter
@@ -47,7 +48,7 @@ def build(px, stocks, facts=None, earn=None, today=None):
     Returns (page data dict, {sym: pop-up record}, {ticker: screener conditions})."""
     facts, earn = facts or {}, earn or {}
     info = {s["sym"]: s for s in stocks}
-    cols = [s["sym"] + ".NS" for s in stocks if s["sym"] + ".NS" in px["Close"].columns]
+    cols = [s["sym"] + SFX for s in stocks if s["sym"] + SFX in px["Close"].columns]
     c, h, l = weekly_bars(px["Close"][cols], px["High"][cols], px["Low"][cols])
     c, h, l = c.ffill(limit=2), h, l
     liquid = pd.Series({t: bool(info[t[:-3]].get("liquid")) for t in cols})
@@ -64,14 +65,14 @@ def build(px, stocks, facts=None, earn=None, today=None):
     dC = px["Close"][lq]
     d50 = dC.rolling(50, min_periods=50).mean()
     br_d = (dC > d50).sum(axis=1) / d50.notna().sum(axis=1).replace(0, np.nan)
-    br_w = br_d.resample("W-FRI").last().reindex(c.index)
+    br_w = br_d.resample(WEEK_END).last().reindex(c.index)
     BR = br_w.to_numpy(float)
     sig_raw = sig
     sig = sig_raw & (br_w > BREADTH_MIN).fillna(False).to_numpy()[:, None]
 
     dates = c.index
     n = len(dates)
-    today = pd.Timestamp(today or pd.Timestamp.now(tz="Asia/Kolkata").date())
+    today = pd.Timestamp(today or pd.Timestamp.now(tz=TZ).date())
     forming = bool(n) and dates[-1] > today          # this week's Friday hasn't come yet
     C, H, L, S, G = c.to_numpy(float), h.to_numpy(float), l.to_numpy(float), sma.to_numpy(float), sig.to_numpy(bool)
     HH, HI, RS = hh.to_numpy(float), hi52.to_numpy(float), rs.to_numpy(float)

@@ -15,7 +15,9 @@ from datetime import datetime, timedelta
 
 import pandas as pd
 
+from . import yfx
 from .config import CACHE, FUNDAMENTALS_MAX_AGE_DAYS, FUNDAMENTALS_SLEEP_SEC
+from .config import MKT, SFX
 
 PATH = CACHE / "fundamentals.parquet"
 MAX_CONSECUTIVE_FAILS = 25  # give up early when Yahoo blocks the server
@@ -49,7 +51,7 @@ class Blocked(Exception):
 def _fetch_one(symbol):
     import yfinance as yf
     try:
-        info = yf.Ticker(symbol + ".NS").info or {}
+        info = yfx.ticker(symbol + SFX).info or {}
     except Exception as e:
         raise Blocked(str(e)[:120])
     if len(info) < 5:  # Yahoo answered with nothing useful (401 / blocked)
@@ -61,7 +63,7 @@ def _fetch_one(symbol):
         "pb": _num(info.get("priceToBook")),
         "roe": _num(info.get("returnOnEquity"), 100),
         "de": round(de / 100, 2) if de is not None else None,  # Yahoo gives %
-        "mcap_cr": _num(info.get("marketCap"), 1e-7),
+        "mcap_cr": _num(info.get("marketCap"), 1 / MKT["mcap_div"]),   # Rs crore (India) / $ million (US)
         "margin": _num(info.get("profitMargins"), 100),
         "rev_g": _num(info.get("revenueGrowth"), 100),
         "eps_g": _num(info.get("earningsGrowth"), 100),

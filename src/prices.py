@@ -8,7 +8,8 @@ import time
 
 import pandas as pd
 
-from .config import CACHE, PRICE_HISTORY
+from . import yfx
+from .config import CACHE, INDIA, PRICE_HISTORY
 
 FIELDS = ["Close", "High", "Low", "Volume", "Open"]
 BATCH = 40          # tickers per request
@@ -19,7 +20,7 @@ PAUSE = 2           # seconds between batches
 
 def _download(tickers):
     import yfinance as yf
-    df = yf.download(tickers, period=PRICE_HISTORY, interval="1d",
+    df = yfx.download(tickers, period=PRICE_HISTORY, interval="1d",
                      auto_adjust=True, group_by="column", threads=THREADS,
                      timeout=TIMEOUT, progress=False)
     if df is None or df.empty:
@@ -77,11 +78,12 @@ def fetch_prices(tickers, benchmark):
         out[f] = df
     # Yahoo is often a day late for NSE: fill the latest trading days from
     # NSE's official end-of-day files before judging which days are complete.
-    try:
-        from .nse_eod import patch
-        patch(out, benchmark)
-    except Exception as e:
-        print(f"  ! NSE end-of-day files not used: {str(e)[:100]}")
+    if INDIA:
+        try:
+            from .nse_eod import patch
+            patch(out, benchmark)
+        except Exception as e:
+            print(f"  ! NSE end-of-day files not used: {str(e)[:100]}")
     # Drop "ghost" days: a row that only a few tickers have (e.g. a holiday row
     # from Yahoo, or a day neither Yahoo nor NSE has fully yet). Such a row
     # leaves every other stock with a blank last price.
@@ -122,7 +124,7 @@ def fetch_intraday(tickers, benchmark):
     for i in range(0, len(allt), 100):
         batch = allt[i:i + 100]
         try:
-            df = yf.download(batch, period="5d", interval="1d", auto_adjust=True, group_by="column",
+            df = yfx.download(batch, period="5d", interval="1d", auto_adjust=True, group_by="column",
                              threads=THREADS, timeout=TIMEOUT, progress=False)
         except Exception as e:
             print(f"  ! intraday batch {i}: {str(e)[:80]}")

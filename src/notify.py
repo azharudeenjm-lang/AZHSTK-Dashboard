@@ -26,6 +26,7 @@ import numpy as np
 import pandas as pd
 
 from .config import CACHE
+from .config import SFX
 
 STATE = "notify_state.json"
 FILE = "alerts.txt"
@@ -288,7 +289,7 @@ def run(px, stocks, ld, lw, by_page, by_rec, tt_page, intraday=False, demo=False
     last_day = C.index[-1].strftime("%Y-%m-%d")
 
     def series(sym):
-        t = sym + ".NS"
+        t = sym + SFX
         return C[t].dropna() if t in C.columns else None
 
     try:
@@ -412,7 +413,7 @@ def run(px, stocks, ld, lw, by_page, by_rec, tt_page, intraday=False, demo=False
                 cond = p >= r["p"] if r["dir"] == "above" else p <= r["p"]
                 edge(f"px:{sym}:{r['dir']}:{r['p']}", cond, f"🔔 {sym} is {r['dir']} ₹{_f(r['p'])}: now ₹{_f(p)} ({(p / pc - 1) * 100:+.1f}% today){lk(sym)}")
             elif t == "lvl":
-                row = (ld if r["tf"] == "d" else lw).get(sym + ".NS") or {}
+                row = (ld if r["tf"] == "d" else lw).get(sym + SFX) or {}
                 hit = r["sig"] in (row.get("sig") or [])
                 lvl = (row.get("brk") or {}).get("p") if r["sig"] == "Breakout" else (row.get("bdn") or {}).get("p") if r["sig"] == "Breakdown" else \
                       (row.get("tlr") or {}).get("v") if r["sig"] == "Trendline breakout" else (row.get("tls") or {}).get("v")
@@ -421,7 +422,7 @@ def run(px, stocks, ld, lw, by_page, by_rec, tt_page, intraday=False, demo=False
                 edge(f"lv:{sym}:{r['sig']}:{r['tf']}", hit, f"{'🟢' if 'above' in word else '🔴'} {sym} {word}{' ₹' + _f(lvl) if lvl else ''} "
                      f"({'weekly' if r['tf'] == 'w' else 'daily'}{', intraday' if intraday else ''}): now ₹{_f(p)}{lk(sym)}")
             elif t == "near":
-                row = (ld if r["tf"] == "d" else lw).get(sym + ".NS") or {}
+                row = (ld if r["tf"] == "d" else lw).get(sym + SFX) or {}
                 for sg_, lab, key in (("Near resistance", "is near resistance", "res"), ("Near support", "is near support", "sup"),
                                       ("At trendline support", "is at its rising trendline", "tls")):
                     hit = sg_ in (row.get("sig") or [])
@@ -435,8 +436,8 @@ def run(px, stocks, ld, lw, by_page, by_rec, tt_page, intraday=False, demo=False
             elif t == "move":
                 ch = (p / pc - 1) * 100
                 edge(f"mv:{sym}:{r['x']}:{last_day}", abs(ch) >= r["x"], f"{'🚀' if ch > 0 else '⬇️'} {sym} {ch:+.1f}% today: ₹{_f(p)}{lk(sym)}")
-            elif t == "vol" and V is not None and sym + ".NS" in V.columns:
-                v = V[sym + ".NS"].dropna()
+            elif t == "vol" and V is not None and sym + SFX in V.columns:
+                v = V[sym + SFX].dropna()
                 if len(v) > 21:
                     x = float(v.iloc[-1]) / float(v.iloc[-21:-1].mean() or np.nan)
                     edge(f"vo:{sym}:{r['x']}:{last_day}", np.isfinite(x) and x >= r["x"],
@@ -452,7 +453,7 @@ def run(px, stocks, ld, lw, by_page, by_rec, tt_page, intraday=False, demo=False
                 e = next((e for e in early if e["sym"] == sym and (e.get("tr") or {}).get("open") and e["tr"].get("ed") == last_day), None)
                 if e:
                     once(f"sig:s2:{sym}:{last_day}{':i' if intraday else ''}", f"🟢 {sym}: Stage 2 start{note_id} at ₹{_f(e.get('price'))}{lk(sym)}")
-                row = ld.get(sym + ".NS") or {}
+                row = ld.get(sym + SFX) or {}
                 for sg_ in ("Breakout", "Trendline breakout", "Breakdown", "Trendline breakdown"):
                     edge(f"sig:lv:{sym}:{sg_}", sg_ in (row.get("sig") or []), f"{'🔴' if 'down' in sg_ else '🟢'} {sym}: {sg_} (daily levels): ₹{_f(p)}{lk(sym)}")
 

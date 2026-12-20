@@ -13,6 +13,7 @@ import pandas as pd
 import requests
 
 from .config import CACHE, DATA
+from .config import SFX
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -177,5 +178,5 @@ def build_universe(yahoo_meta=None):
 
     eq["sector"] = sectors
     eq["industry"] = industries
-    eq["ticker"] = eq["symbol"] + ".NS"
+    eq["ticker"] = eq["symbol"] + SFX
     return eq.reset_index(drop=True)

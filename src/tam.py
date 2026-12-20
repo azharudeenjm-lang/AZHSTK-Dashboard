@@ -26,8 +26,9 @@ import numpy as np
 import pandas as pd
 
 from .config import CACHE
+from .config import MKT_TZ, SFX, TZ_LABEL
 
-IST = timezone(timedelta(hours=5, minutes=30))
+IST = MKT_TZ
 HIST = CACHE / "tam_history.json"
 MTF_DAY = 0.041          # % interest per day (Groww MTF)
 SCAN = {1: "Balanced swing", 2: "Aggressive momentum", 3: "Technical confirmation", 4: "Catalyst",
@@ -94,11 +95,11 @@ def build(px, stocks, sectors, news, fu, benchmark, circuit=None, intraday=False
     """Returns the page payload."""
     now = datetime.now(IST)
     info = {s["sym"]: s for s in stocks}
-    cols = [s["sym"] + ".NS" for s in stocks if s.get("liquid") and s["sym"] + ".NS" in px["Close"].columns]
+    cols = [s["sym"] + SFX for s in stocks if s.get("liquid") and s["sym"] + SFX in px["Close"].columns]
     O, H, L, C, V = (px[f][cols] for f in ("Open", "High", "Low", "Close", "Volume"))
     last_day = C.index[-1]
     in_session = last_day.date() == now.date() and now.weekday() < 5 and (now.hour * 60 + now.minute) < 15 * 60 + 30
-    asof = f"{last_day:%d %b %Y}" + (f", {live}" if live else (f", {now:%I:%M %p} IST (market open, about 15 min delayed)" if in_session else ", close"))
+    asof = f"{last_day:%d %b %Y}" + (f", {live}" if live else (f", {now:%I:%M %p} {TZ_LABEL} (market open, about 15 min delayed)" if in_session else ", close"))
     # volume: projected to a full day while the market is open
     frac = 1.0
     if (intraday or in_session) and last_day.date() == now.date():
@@ -347,7 +348,7 @@ def build(px, stocks, sectors, news, fu, benchmark, circuit=None, intraday=False
             pass
     stale = not intraday and now.weekday() < 5 and (now.hour * 60 + now.minute) > 9 * 60 + 45 and \
         (now.hour * 60 + now.minute) < 15 * 60 + 30 and last_day.date() < now.date()
-    return {"generated": now.strftime("%d %b %Y, %I:%M %p IST"), "gen_iso": now.isoformat(), "asof": asof, "intraday": bool(intraday), "frac": round(frac, 2),
+    return {"generated": now.strftime("%d %b %Y, %I:%M %p " + TZ_LABEL), "gen_iso": now.isoformat(), "asof": asof, "intraday": bool(intraday), "frac": round(frac, 2),
             "stale": bool(stale), "index": idx, "rows": rows, "strict": [r["sym"] for r in strict],
             "leave": sorted(leave, key=lambda x: -(x.get("chg") or 0))[:80], "action": action,
             "lead": sorted(lead), "weakest": weakest, "scan_names": SCAN, "mtf": MTF_DAY}
@@ -378,7 +379,7 @@ def _load_plans():
 
 def _replay(p, O, H, L, C, bench):
     """Follow one plan through the daily bars after its signal day. Returns the plan with status fields."""
-    t = p["sym"] + ".NS"
+    t = p["sym"] + SFX
     out = {**p, "status": "waiting", "entry": None, "ed": None, "exit": None, "xd": None, "why": None, "t1_hit": None,
            "pct": None, "last": None}
     if t not in C.columns:

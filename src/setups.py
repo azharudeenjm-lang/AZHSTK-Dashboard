@@ -27,6 +27,7 @@ from datetime import date
 
 from .config import EARNINGS_WARN_DAYS, SETUP, WEEKLY_LIVE
 from .zones import weekly_bars
+from .config import TZ
 
 PULLBACK = {"Retest", "At trendline support", "Near support"}
 BREAKOUT = {"Breakout", "Trendline breakout"}
@@ -43,7 +44,7 @@ def monthly(close):
     """Monthly bars from daily closes (current month included while live)."""
     m = close.resample("ME").last()
     if not WEEKLY_LIVE:
-        today = pd.Timestamp.now(tz="Asia/Kolkata").normalize().tz_localize(None)
+        today = pd.Timestamp.now(tz=TZ).normalize().tz_localize(None)
         m = m[m.index <= today]
     m = m.dropna(how="all")
     sma = m.rolling(SETUP["monthly_ma"], min_periods=SETUP["monthly_ma"]).mean()

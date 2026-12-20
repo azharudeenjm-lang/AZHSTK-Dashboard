@@ -22,8 +22,9 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import quote_plus
 
 from .config import CACHE, NEWS_PER_SECTOR
+from .config import INDIA, MKT_TZ, SFX
 
-IST = timezone(timedelta(hours=5, minutes=30))
+IST = MKT_TZ
 KEEP_DAYS = 30
 STORE = CACHE / "news_items.json"
 
@@ -51,6 +52,26 @@ GN_QUERIES = ["bags order NSE", "wins order worth crore", "Q2 results net profit
               "target price upgrade stock", "brokerage downgrade stock", "SEBI order company shares",
               "board approves acquisition", "record date dividend bonus split", "block deal NSE shares",
               "stocks to watch today"]
+
+if not INDIA:          # US market: US business feeds and Google News US edition
+    MARKET_FEEDS = [
+        "https://www.cnbc.com/id/10001147/device/rss/rss.html",       # CNBC earnings
+        "https://www.cnbc.com/id/15839069/device/rss/rss.html",       # CNBC investing
+        "https://feeds.content.dowjones.io/public/rss/mw_topstories",  # MarketWatch
+        "https://feeds.content.dowjones.io/public/rss/mw_marketpulse",
+        "https://finance.yahoo.com/news/rssindex",
+        "https://www.nasdaq.com/feed/rssoutbound?category=Earnings",
+        "https://www.nasdaq.com/feed/rssoutbound?category=Stocks",
+    ]
+    GN_QUERIES = ["wins contract stock", "awarded contract shares", "quarterly results beats estimates",
+                  "quarterly results misses estimates", "raises guidance shares", "cuts guidance shares",
+                  "price target raised", "analyst downgrade stock", "SEC investigation company shares",
+                  "agrees to acquire", "announces buyback dividend", "stocks making the biggest moves"]
+    SECTOR_QUERY = {"Consumer Cyclical": "consumer discretionary", "Consumer Defensive": "consumer staples",
+                    "Basic Materials": "materials", "Communication Services": "communication services"}
+    GN_LOCALE = "hl=en-US&gl=US&ceid=US:en"
+else:
+    GN_LOCALE = "hl=en-IN&gl=IN&ceid=IN:en"
 
 # ---------------------------------------------------------------- screener metadata
 META = [
@@ -96,6 +117,14 @@ _STOPWORDS = {"Indian", "India", "Bharat", "National", "General", "Global", "Uni
               "Delhi", "Mumbai", "Chennai", "Madras", "Kerala", "Punjab", "Rajasthan", "Orient", "Oriental", "Steel",
               "Cement", "Textiles", "Motors", "Foods", "Pharma", "Chemicals", "Energy", "Infra", "Metal", "Metals"}
 _GENERIC_TAIL = {"Industries", "Enterprises", "Corporation", "Company", "Holdings", "Limited", "Ltd"}
+if not INDIA:
+    _SYM_SKIP |= {"FDA", "SEC", "FED", "FTC", "DOJ", "IRS", "NYSE", "ALL", "NOW", "CEO", "ARE", "CAN", "NEW", "BIG",
+                  "ONE", "TWO", "FOR", "AND", "THE", "HAS", "OUT", "WAY", "SEE", "KEY", "LOW", "HIGH", "TOP", "BUY",
+                  "SELL", "HOLD", "EPS", "GAAP", "ESG", "AMC", "DTE", "ETR", "FAST", "LIFE", "REAL", "PLAY", "WELL",
+                  "GOOD", "CASH", "TECH", "GROW", "MAIN", "OPEN", "SAFE", "LOVE", "BEST", "FUND", "GOLD", "CARE"}
+    _STOPWORDS |= {"American", "America", "First", "Bank", "Group", "Trust", "Technologies", "Systems", "Solutions",
+                   "Therapeutics", "Pharmaceuticals", "Bancorp", "Financial", "Resources", "Partners", "Brands"}
+    _GENERIC_TAIL |= {"Inc", "Inc.", "Corp", "Corp.", "Co", "Co.", "plc", "PLC", "Ltd.", "N.V.", "S.A.", "L.P.", "LP"}
 
 
 def _now():
@@ -105,7 +134,7 @@ def _now():
 def _feed(query, n):
     import feedparser
     url = ("https://news.google.com/rss/search?q=" + quote_plus(query) +
-           "+when:7d&hl=en-IN&gl=IN&ceid=IN:en")
+           "+when:7d&" + GN_LOCALE)
     return _parse(url, n, query)
 
 
@@ -135,7 +164,7 @@ def sector_news(sectors):
     out = {}
     for sec in sectors:
         q = SECTOR_QUERY.get(sec, sec)
-        out[sec] = _feed(f'India "{q}" sector stocks', NEWS_PER_SECTOR)
+        out[sec] = _feed(f'India "{q}" sector stocks' if INDIA else f'"{q}" sector stocks', NEWS_PER_SECTOR)
         time.sleep(1)
     return out
 
@@ -145,7 +174,7 @@ def stock_news(stocks):
     out = {}
     for sym, name in stocks:
         short = name.replace(" Limited", "").replace(" Ltd", "")
-        out[sym] = _feed(f'"{short}" NSE', 4)
+        out[sym] = _feed(f'"{short}" NSE' if INDIA else f'"{_clean_name(name)}" stock', 4)
         time.sleep(1)
     return out
 
@@ -162,6 +191,8 @@ def classify(text):
 def _clean_name(name):
     n = re.sub(r"\s*\((india|i)\)\s*", " ", name, flags=re.I)
     n = re.sub(r"\b(limited|ltd\.?)\s*$", "", n.strip(), flags=re.I).strip(" .,")
+    if not INDIA:          # "Apple Inc." -> "Apple", "Lam Research Corporation" -> "Lam Research"
+        n = re.sub(r",?\s+(inc|corp|corporation|co|company|plc|ltd|l\.?p|n\.?v|s\.?a|holdings?|group)\.?$", "", n, flags=re.I).strip(" .,")
     n = re.sub(r"^the\s+", "", n, flags=re.I)
     return re.sub(r"\s+", " ", n)
 
@@ -259,7 +290,7 @@ def stock_triggers(stocks, mover_news=None, demo=False):
         add = _demo_items(stocks)
     else:
         m = Matcher(stocks)
-        for sym, iso, head, url in nse_filings():
+        for sym, iso, head, url in (nse_filings() if INDIA else []):
             add.append((sym, {"d": iso, "t": head, "u": url, "s": "NSE filing", "f": 1}))
         heads = []
         for u in MARKET_FEEDS:
@@ -333,7 +364,7 @@ def events(store, tickers, dates_d, dates_w):
             continue
         n = len(dates)
         for sym, items in store.items():
-            t = sym + ".NS"
+            t = sym + SFX
             if t not in known:
                 continue
             row = {}

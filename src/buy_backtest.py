@@ -21,11 +21,14 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 import pandas as pd
 
-from .config import CACHE, DOCS, MIN_AVG_TURNOVER_CR
+from . import yfx
+from .config import BACKTEST, CACHE, DOCS, MIN_AVG_TURNOVER_CR
+from .config import TURN_DIV, TZ_LABEL, now_mkt
 
 START = "2019-01-01"
 FROM = "2020-01-01"
-CAP, SLOTS, COST = 1_000_000, 10, 0.0015
+CAP, SLOTS = 1_000_000, 10
+COST = BACKTEST["cost_pct"] / 200        # per side: India 0.3% round trip -> 0.15%, US 0.1% -> 0.05%
 MODES = {"friday": "Buy and sell only at the Friday close",
          "mid_in": "Buy any day, sell only at the Friday close",
          "daily": "Buy and sell at any day's close",
@@ -47,7 +50,7 @@ def _download(tickers):
         b = tickers[i:i + 40]
         for k in range(2):
             try:
-                df = yf.download(b, start=START, interval="1d", auto_adjust=True, group_by="column",
+                df = yfx.download(b, start=START, interval="1d", auto_adjust=True, group_by="column",
                                  threads=4, timeout=30, progress=False)
                 if df is not None and not df.empty:
                     if not isinstance(df.columns, pd.MultiIndex):
@@ -87,7 +90,7 @@ def run(tickers, benchmark, names=None):
     O, H, L, C, V = (x[keep] for x in (O, H, L, C, V))
     days = C.index
     # point-in-time liquidity (yesterday's 20-day average turnover) and listing age
-    liquid = ((C * V).rolling(20, min_periods=15).mean().shift(1) / 1e7 >= MIN_AVG_TURNOVER_CR) & \
+    liquid = ((C * V).rolling(20, min_periods=15).mean().shift(1) / TURN_DIV >= MIN_AVG_TURNOVER_CR) & \
              (C.notna().cumsum() >= 120)
     # completed weekly bars from daily data
     wk = days + pd.to_timedelta((4 - days.weekday) % 7, unit="D")
@@ -190,8 +193,8 @@ def run(tickers, benchmark, names=None):
             bm = {"ret": round((b.iloc[-1] / b.iloc[0] - 1) * 100, 1),
                   "years": [{"y": int(y), "ret": round((v / p - 1) * 100, 1)} for (y, v), p in zip(by.items(), pv)],
                   "curve": [[d.strftime("%Y-%m-%d"), round(v / b.iloc[0] * CAP)] for d, v in b.iloc[::5].items()]}
-    ist = datetime.now(timezone(timedelta(hours=5, minutes=30)))
-    payload = {"generated": ist.strftime("%d %b %Y, %I:%M %p IST"), "from": days[first].strftime("%Y-%m-%d"),
+    ist = now_mkt()
+    payload = {"generated": ist.strftime("%d %b %Y, %I:%M %p " + TZ_LABEL), "from": days[first].strftime("%Y-%m-%d"),
                "to": days[-1].strftime("%Y-%m-%d"), "stocks": len(cols), "res": results, "bench": bm}
     DOCS.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(all_trades).drop(columns=["wk"], errors="ignore").to_csv(DOCS / "buy_backtest_trades.csv", index=False)

@@ -2,14 +2,16 @@
 import numpy as np
 import pandas as pd
 
+from .config import SFX
 from .config import (MIN_AVG_TURNOVER_CR, MIN_HISTORY_DAYS,
                      MIN_STOCKS_PER_SECTOR, RRG_WINDOW, TAIL_DAILY,
                      TAIL_WEEKLY)
+from .config import TURN_DIV, WEEK_END
 
 
 # ---------- helpers ----------
 def to_weekly(df):
-    return df.resample("W-FRI").last().dropna(how="all")
+    return df.resample(WEEK_END).last().dropna(how="all")
 
 
 def rsi(series, n=14):
@@ -65,7 +67,7 @@ def tail(frame, n):
 
 # ---------- core ----------
 def liquid_mask(close, volume):
-    turnover = (close * volume).rolling(20).mean().iloc[-1] / 1e7  # Rs crore
+    turnover = (close * volume).rolling(20).mean().iloc[-1] / TURN_DIV  # Rs crore
     history = close.notna().sum()
     return (turnover >= MIN_AVG_TURNOVER_CR) & (history >= MIN_HISTORY_DAYS), turnover
 
@@ -77,7 +79,7 @@ def sector_indices(close, universe, liquid):
     for sec, grp in universe.groupby("sector"):
         cols = [t for t in grp["ticker"] if t in rets.columns and liquid.get(t, False)]
         members[sec] = len(cols)
-        if len(cols) < MIN_STOCKS_PER_SECTOR:
+        if len(cols) < MIN_STOCKS_PER_SECTOR or (sec == "Unclassified" and SFX != ".NS"):   # US: a leftover bucket, not a sector
             continue
         r = rets[cols].mean(axis=1, skipna=True).fillna(0)
         out[sec] = 100 * (1 + r).cumprod()

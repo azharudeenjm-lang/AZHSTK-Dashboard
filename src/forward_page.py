@@ -4,12 +4,13 @@ from datetime import datetime, timedelta, timezone
 
 from .config import DOCS
 from .setups_page import TEMPLATE as _SETUPS
+from .config import TZ_LABEL, now_mkt
 
 
 def render(payload):
     DOCS.mkdir(parents=True, exist_ok=True)
-    ist = datetime.now(timezone(timedelta(hours=5, minutes=30)))
-    payload["generated"] = ist.strftime("%d %b %Y, %I:%M %p IST")
+    ist = now_mkt()
+    payload["generated"] = ist.strftime("%d %b %Y, %I:%M %p " + TZ_LABEL)
     blob = json.dumps(payload, separators=(",", ":"), allow_nan=False, default=str).replace("</", "<\\/")
     head = _SETUPS[:_SETUPS.index("</style>")].replace("<title>Trade setups: monthly, weekly, daily</title>", "<title>Forward test</title>")
     (DOCS / "forward.html").write_text(head + TEMPLATE.replace("__DATA__", blob), encoding="utf-8")

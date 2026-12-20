@@ -9,8 +9,9 @@ Writes, under docs/:
 import json
 from collections import defaultdict
 
-from .config import DOCS
+from .config import DOCS, market_nav
 from .profile_js import PROFILE_JS
+from .config import SFX, WEEK_END
 
 
 def _shard(sym):
@@ -25,7 +26,7 @@ def write(stocks, sectors, zones, hists, lvls, fund, dates, generated, live=None
     secq = {s["sector"]: {"d": s.get("q_d"), "w": s.get("q_w")} for s in sectors}
     index, shards = [], defaultdict(dict)
     for s in stocks:
-        sym, t = s["sym"], s["sym"] + ".NS"
+        sym, t = s["sym"], s["sym"] + SFX
         zd, zw = zones["d"].get(t), zones["w"].get(t)
         if not zd:
             continue
@@ -61,7 +62,7 @@ def write(stocks, sectors, zones, hists, lvls, fund, dates, generated, live=None
         prof["pat"] = {tf: gx[tf][t] for tf in ("d", "w") if tf in gx and t in gx[tf]}
         ex = extra.get("ew") or {}
         prof["ew"] = {tf: ex[tf][t] for tf in ("d", "w") if tf in ex and t in ex[tf]}
-        sym_ = t[:-3] if t.endswith(".NS") else t
+        sym_ = t[:-3] if t.endswith(SFX) else t
         if (extra.get("fu") or {}).get(sym_):
             prof["fu"] = extra["fu"][sym_]
         if (extra.get("hl") or {}).get(sym_):
@@ -74,7 +75,7 @@ def write(stocks, sectors, zones, hists, lvls, fund, dates, generated, live=None
             prof["by"] = extra["by"][sym_]
         if (extra.get("al") or {}).get(sym_):
             prof["al"] = [{k: v for k, v in x.items() if k != "e"} for x in extra["al"][sym_]]
-        nw = (extra.get("nw") or {}).get(t[:-3] if t.endswith(".NS") else t)
+        nw = (extra.get("nw") or {}).get(t[:-3] if t.endswith(SFX) else t)
         if nw:
             prof["nw"] = nw[:12]
         sx = extra.get("ser") or {}
@@ -91,7 +92,7 @@ def write(stocks, sectors, zones, hists, lvls, fund, dates, generated, live=None
     (DOCS / "search.json").write_text(dump({"gen": generated, "dates": dates, "s": index, **(live or {})}), encoding="utf-8")
     for k, v in shards.items():
         (DOCS / "p" / f"{k}.json").write_text(dump(v), encoding="utf-8")
-    (DOCS / "profile.js").write_text(PROFILE_JS, encoding="utf-8")
+    (DOCS / "profile.js").write_text(PROFILE_JS.replace("__MKT__", json.dumps(market_nav())), encoding="utf-8")
 
 
 LONG_EXTRA = {"d": 380, "w": 156}     # older bars kept for zooming out (about 2 years daily, 5 years weekly in total)
@@ -108,7 +109,7 @@ def write_long(px, tickers, dates):
     c, h, l, o = (px[f][cols] for f in ("Close", "High", "Low", "Open"))
     frames["d"] = (o, h, l, c)
     wc, wh, wl = weekly_bars(c, h, l)
-    wo = o.resample("W-FRI").first().reindex(wc.index)
+    wo = o.resample(WEEK_END).first().reindex(wc.index)
     frames["w"] = (wo, wh, wl, wc)
     out_dates, cut = {}, {}
     for tf, (fo, fh, fl, fc) in frames.items():

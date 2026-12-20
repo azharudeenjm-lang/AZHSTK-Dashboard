@@ -4,12 +4,13 @@ from datetime import datetime, timedelta, timezone
 
 from .config import (ADX_TREND, CHOP_RANGE, CHOP_TRENDING, DOCS,
                      RSI_OVERBOUGHT, RSI_OVERSOLD, ZONE_PARAMS)
+from .config import TZ_LABEL, now_mkt
 
 
 def render(payload):
     DOCS.mkdir(parents=True, exist_ok=True)
-    ist = datetime.now(timezone(timedelta(hours=5, minutes=30)))
-    payload["generated"] = ist.strftime("%d %b %Y, %I:%M %p IST")
+    ist = now_mkt()
+    payload["generated"] = ist.strftime("%d %b %Y, %I:%M %p " + TZ_LABEL)
     payload["params"] = ZONE_PARAMS
     payload["th"] = {"ob": RSI_OVERBOUGHT, "os": RSI_OVERSOLD, "adx": ADX_TREND,
                      "cht": CHOP_TRENDING, "chr": CHOP_RANGE}

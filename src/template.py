@@ -26,7 +26,9 @@ import os
 import numpy as np
 import pandas as pd
 
+from .config import PAGES_PREFIX
 from .config import CACHE, DOCS, SCREENER_EVENT_BARS as NB
+from .config import SFX, WEEK_END
 
 HIST = "tt_hist.json"        # results dates and surveillance lists seen so far (history builds up run by run)
 
@@ -41,7 +43,7 @@ def _hist(earn, surv, today):
         if repo:
             try:
                 import requests
-                r = requests.get(f"https://raw.githubusercontent.com/{repo}/gh-pages/{HIST}", timeout=20)
+                r = requests.get(f"https://raw.githubusercontent.com/{repo}/gh-pages/{PAGES_PREFIX}{HIST}", timeout=20)
                 if r.ok and r.text.startswith("{"):
                     h = r.json()
                     print("  trend template: history restored from the published copy")
@@ -111,7 +113,7 @@ def build(px, stocks, earn=None, surv=None, live=False):
     """earn = {sym: next results date}, surv = {sym: "ASM ..." or None}, live = today's bar still trading.
     Returns (page dict, {sym: pop-up record}, {ticker: screener conditions})."""
     info = {s["sym"]: s for s in stocks}
-    cols = [s["sym"] + ".NS" for s in stocks if s["sym"] + ".NS" in px["Close"].columns]
+    cols = [s["sym"] + SFX for s in stocks if s["sym"] + SFX in px["Close"].columns]
     C = px["Close"][cols].ffill(limit=3)
     H, L = px["High"][cols], px["Low"][cols]
     s50, s150, s200 = (C.rolling(n, min_periods=int(n * 0.9)).mean() for n in (50, 150, 200))
@@ -119,7 +121,7 @@ def build(px, stocks, earn=None, surv=None, live=False):
     lo52 = L.rolling(250, min_periods=200).min()
     q = lambda a, b: C.shift(a) / C.shift(b) - 1
     raw = 0.4 * q(0, 63) + 0.2 * q(63, 126) + 0.2 * q(126, 189) + 0.2 * q(189, 252)
-    liquid = [s["sym"] + ".NS" for s in stocks if s.get("liquid") and s["sym"] + ".NS" in cols]
+    liquid = [s["sym"] + SFX for s in stocks if s.get("liquid") and s["sym"] + SFX in cols]
     rs = raw[liquid].rank(axis=1, pct=True).reindex(columns=cols) * 100
     checks = [(C > s150) & (C > s200), s150 > s200, s200 > s200.shift(21), (s50 > s150) & (s50 > s200), C > s50,
               C >= 1.3 * lo52, C >= 0.75 * hi52, rs >= 70]
@@ -232,7 +234,7 @@ def build(px, stocks, earn=None, surv=None, live=False):
     Ln = L.reindex(columns=cols).to_numpy(float)
     On = px["Open"].reindex(index=T, columns=cols).to_numpy(float) if "Open" in px else np.full_like(Cn, np.nan)
     CNT = cnt.to_numpy(int)
-    wk = T.to_period("W-FRI")
+    wk = T.to_period(WEEK_END)
     wend = np.r_[wk[1:] != wk[:-1], T[-1].weekday() >= 4]
     col = {t: j for j, t in enumerate(cols)}
     rules = {"8": (CNT >= 8, True), "7": (CNT >= 7, True), "e": (early.to_numpy(bool), False)}
@@ -314,7 +316,7 @@ def build(px, stocks, earn=None, surv=None, live=False):
     for sym, tr in last_tr["e"].items():
         if tr["ed"] < cut:
             continue
-        t = sym + ".NS"
+        t = sym + SFX
         p, a50, h52, r = C[t].iloc[-1], s50[t].iloc[-1], hi52[t].iloc[-1], rs[t].iloc[-1]
         erows.append({"sym": sym, "name": info[sym]["name"], "sector": info[sym].get("sector"), "price": _r(p), "rs": _r(r, 0),
                       "hi": _r((p / h52 - 1) * 100, 1), "exit": _r(a50), "room": _r((p / a50 - 1) * 100, 1), "k": int(cnt[t].iloc[-1]), "tr": tr,
@@ -339,7 +341,7 @@ def build(px, stocks, earn=None, surv=None, live=False):
     for sym, tr in last_tr["e"].items():
         if not tr.get("open"):
             continue
-        j = col[sym + ".NS"]
+        j = col[sym + SFX]
         ei = int(T.searchsorted(pd.Timestamp(tr["ed"])))
         div = _rsi_div(Hn[:, j], RSI14[:, j], Cn[:, j], ei, tr["ep"])
         if div and len(T) - 1 - div[0] <= DIV_FRESH:
@@ -349,7 +351,7 @@ def build(px, stocks, earn=None, surv=None, live=False):
     # the Stage 2 start tab works from its 2-year trade list, so the checks can be switched on the page
     elog = [x for x in log["e"]]
     for r in erows:
-        r["chop"] = _r(CH[-1, col[r["sym"] + ".NS"]], 0)
+        r["chop"] = _r(CH[-1, col[r["sym"] + SFX]], 0)
     enames = {x[0]: [info[x[0]]["name"], info[x[0]].get("sector")] for x in elog if x[0] in info}
     return {"all": rows, "near": near[:150], "early": erows, "elog": elog, "enames": enames, "n_all": len(rows), "stats": stats, "log": log,
             "breadth": _r(bnow * 100, 0) if np.isfinite(bnow) else None, "ndiv": ndiv, "hist_since": h_since, "live": bool(live),

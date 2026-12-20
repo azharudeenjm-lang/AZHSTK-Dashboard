@@ -17,6 +17,7 @@ from . import trend3 as _t3
 from . import template as _tt
 from . import cpr as _cpr
 from .themes_list import META as _TH_META
+from .config import TZ, WEEK_END
 
 # id, group, label, kind ("s" state / "e" event)
 META = [
@@ -141,9 +142,9 @@ def _bars(px, tf, cols):
     agg = dict(Open="first", Close="last", High="max", Low="min", Volume="sum")
     out = []
     for f, df in zip(("Open", "Close", "High", "Low", "Volume"), (o, c, h, l, v)):
-        r = df.resample("W-FRI")
+        r = df.resample(WEEK_END)
         out.append(getattr(r, agg[f])() if f != "Volume" else r.sum(min_count=1))
-    today = pd.Timestamp(pd.Timestamp.now(tz="Asia/Kolkata").date())
+    today = pd.Timestamp(pd.Timestamp.now(tz=TZ).date())
     keep = ((out[1].index <= today) | WEEKLY_LIVE) & out[1].notna().any(axis=1).to_numpy()
     return [x[keep] for x in out]
 

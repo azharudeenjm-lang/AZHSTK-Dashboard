@@ -19,8 +19,10 @@ from copy import deepcopy
 import numpy as np
 import pandas as pd
 
+from . import yfx
 from .config import BACKTEST, CACHE, ZONE_PARAMS
 from .zones import classify, indicators
+from .config import TURN_DIV, TZ
 
 FAMILY = {"U", "B", "D"}
 NAMES = {"U": "Bullish", "B": "Strong momentum", "D": "Extended", "V": "Divergence zone", "N": "Neutral",
@@ -36,7 +38,7 @@ def download_weekly(tickers, benchmark):
         batch = allt[i:i + 40]
         for attempt in range(2):
             try:
-                df = yf.download(batch, period=BACKTEST["history"], interval="1wk", auto_adjust=True,
+                df = yfx.download(batch, period=BACKTEST["history"], interval="1wk", auto_adjust=True,
                                  group_by="column", threads=4, timeout=30, progress=False)
                 if df is not None and not df.empty:
                     if not isinstance(df.columns, pd.MultiIndex):
@@ -57,7 +59,7 @@ def download_weekly(tickers, benchmark):
         d.index = pd.to_datetime(d.index).tz_localize(None)
         out[f] = d
     # Yahoo labels weeks by their Monday; keep only weeks whose Friday has passed
-    today = pd.Timestamp(pd.Timestamp.now(tz="Asia/Kolkata").date())
+    today = pd.Timestamp(pd.Timestamp.now(tz=TZ).date())
     done = (out["Close"].index + pd.Timedelta(days=4)) <= today
     cols = out["Close"].columns
     for f in out:
@@ -175,7 +177,7 @@ def run(wk, universe, benchmark):
     tick = [t for t in universe["ticker"] if t in wk["Close"].columns]
     c, h, l, v = (wk[f][tick] for f in ("Close", "High", "Low", "Volume"))
     ind = indicators(c, h, l)
-    turnover = (c * v / 5).rolling(4, min_periods=2).mean() / 1e7   # avg daily value, Rs crore
+    turnover = (c * v / 5).rolling(4, min_periods=2).mean() / TURN_DIV   # avg daily value, Rs crore
     liquid = turnover >= BACKTEST["min_turnover_cr"]
     bench = wk["Close"][benchmark]
 

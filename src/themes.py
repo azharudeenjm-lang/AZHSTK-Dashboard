@@ -22,8 +22,9 @@ import pandas as pd
 
 from .config import CACHE, DOCS
 from .themes_list import META, THEMES
+from .config import MKT_TZ, SFX, TZ_LABEL, WEEK_END
 
-IST = timezone(timedelta(hours=5, minutes=30))
+IST = MKT_TZ
 NEWS_PATH = CACHE / "theme_news.json"
 BACKFILL_PER_RUN = 40          # year-by-year history queries per run (gentle on Google News)
 
@@ -139,10 +140,10 @@ def build(px, stocks, benchmark, themes=None, zones=None, buy_rec=None, tam_rows
     tam_syms = {r["sym"]: r for r in (tam_rows or [])}
     out, chips, sc = [], {}, {}
     for th in themes:
-        syms = [s for s in dict.fromkeys(th.get("stocks", [])) if s in info and s + ".NS" in C.columns]
+        syms = [s for s in dict.fromkeys(th.get("stocks", [])) if s in info and s + SFX in C.columns]
         if len(syms) < 2:
             continue
-        cols = [s + ".NS" for s in syms]
+        cols = [s + SFX for s in syms]
         rets = C[cols].pct_change(fill_method=None).clip(-0.2, 0.2)
         ew = rets.mean(axis=1, skipna=True).fillna(0)
         idx = (1 + ew).cumprod() * 100
@@ -163,13 +164,13 @@ def build(px, stocks, benchmark, themes=None, zones=None, buy_rec=None, tam_rows
             rsv, mom = rs.iloc[-1], mo.iloc[-1]
             if np.isfinite(rsv) and np.isfinite(mom):
                 state = ("Leading" if mom > 1 else "Weakening") if rsv > 1 else ("Improving" if mom > 1 else "Lagging")
-            wk = idx.resample("W-FRI").last().dropna()
-            bw = b.resample("W-FRI").last().reindex(wk.index).ffill()
+            wk = idx.resample(WEEK_END).last().dropna()
+            bw = b.resample(WEEK_END).last().reindex(wk.index).ffill()
             base_b = bw.iloc[0] if len(bw) else 1
             curve = [[d.strftime("%Y-%m-%d"), _r(v, 2)] for d, v in wk.items()]
             bcurve = [[d.strftime("%Y-%m-%d"), _r(v / base_b * 100, 2)] for d, v in bw.items()]
             # rotation trail: last 8 weeks of (strength, momentum)
-            rsw, mow = rs.resample("W-FRI").last(), mo.resample("W-FRI").last()
+            rsw, mow = rs.resample(WEEK_END).last(), mo.resample(WEEK_END).last()
             trail = [[_r(a * 100, 2), _r(m * 100, 2)] for a, m in zip(rsw.iloc[-8:], mow.iloc[-8:]) if np.isfinite(a) and np.isfinite(m)]
         else:
             trail = []
@@ -208,11 +209,11 @@ def build(px, stocks, benchmark, themes=None, zones=None, buy_rec=None, tam_rows
             chips.setdefault(s, []).append({"id": th["id"], "name": th["name"], "state": state})
             if state in ("Leading", "Improving"):
                 key = "th_lead" if state == "Leading" else "th_imp"
-                sc.setdefault(s + ".NS", {})[key] = 1
+                sc.setdefault(s + SFX, {})[key] = 1
     order = {"Leading": 0, "Improving": 1, "Weakening": 2, "Lagging": 3, None: 4}
     out.sort(key=lambda t: (order.get(t["state"], 4), -(t["r3m"] or -999)))
     ist = datetime.now(IST)
-    page = {"generated": ist.strftime("%d %b %Y, %I:%M %p IST"), "themes": out}
+    page = {"generated": ist.strftime("%d %b %Y, %I:%M %p " + TZ_LABEL), "themes": out}
     # news history goes in its own file, loaded only when a theme is opened
     if news is not None:
         try:

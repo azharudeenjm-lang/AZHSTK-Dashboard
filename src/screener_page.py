@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from .config import DOCS, SCREENER_EVENT_BARS
 from .series import PMETA
 from .signals import META
+from .config import TZ_LABEL, now_mkt
 
 PRESETS = [
     {"name": "Golden cross with RS 70+", "mode": "all", "conds": [{"tf": "d", "id": "gc", "n": 10}], "f": {"rs": 70}},
@@ -32,13 +33,13 @@ PRESETS = [
 def render(rows, sig, ser=None):
     """rows: list of dicts per stock; sig: {"d": {sym: {...}}, "w": {...}}."""
     DOCS.mkdir(parents=True, exist_ok=True)
-    ist = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+    ist = now_mkt()
     meta = {"conds": [{"id": i, "g": g, "l": l, "k": k} for i, g, l, k in META],
             "presets": PRESETS, "nb": SCREENER_EVENT_BARS, "pconds": PMETA}
     dump = lambda o: json.dumps(o, separators=(",", ":"), allow_nan=False)
     (DOCS / "screener_meta.json").write_text(dump(meta), encoding="utf-8")
     cols = ["sym", "name", "sector", "liquid", "price", "r1d", "r1m", "r3m", "rs", "zd", "zw", "bucket", "q", "hi", "es"]
-    data = {"generated": ist.strftime("%d %b %Y, %I:%M %p IST"), "cols": cols,
+    data = {"generated": ist.strftime("%d %b %Y, %I:%M %p " + TZ_LABEL), "cols": cols,
             "rows": [[r.get(c) for c in cols] for r in rows],
             "sig": {tf: [sig[tf].get(r["sym"], {}) for r in rows] for tf in ("d", "w")}}
     (DOCS / "screener.json").write_text(dump(data), encoding="utf-8")

@@ -864,6 +864,9 @@ mountRegime();
   const PAGES = [["index.html","Sector rotation"],["zones.html","Zones"],["themes.html","Themes"],["levels.html","Levels"],["setups.html","Setups"],
     ["screener.html","Screener"],["buy.html","Buy criteria"],["forward.html","Forward test"],["tam.html","TAM screener"],["watchlist.html","My list"],["backtest.html","Backtest"]];
   const here = (location.pathname.split("/").pop() || "index.html").toLowerCase();
+  // market switch: India pages sit at the site root, every other market in its own folder (us/, later ksa/)
+  const MK = __MKT__;
+  const PG = PAGES.filter(([h])=>!(MK.skip||[]).includes(h));
   if (!document.getElementById("azh-nav-css")){
     const st = document.createElement("style"); st.id = "azh-nav-css";
     st.textContent = `nav.azh-nav{display:flex!important;flex-wrap:wrap;gap:6px;align-items:center;font-size:.85rem;margin:6px 0 2px}
@@ -875,11 +878,18 @@ nav.azh-nav a[aria-current]{background:var(--ink,#16243A);color:var(--bg,#fff)!i
 .azh-acts{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
 .azh-act.go{border-style:dashed}
 .azh-msg{flex-basis:100%;font-size:.78rem;color:var(--muted,#6b7280);margin:2px 0 0}
+.azh-mkt{display:inline-flex;border:1px solid var(--ink,#16243A);border-radius:8px;overflow:hidden;margin-right:4px}
+nav.azh-nav .azh-mkt a{border:0;border-radius:0;padding:7px 11px;font-weight:600}
+nav.azh-nav .azh-mkt a+a{border-left:1px solid var(--ink,#16243A)}
 @media (max-width:560px){.azh-acts{margin-left:0}}`;
     document.head.appendChild(st);
   }
   nav.removeAttribute("style"); nav.className = "azh-nav"; nav.setAttribute("aria-label","Dashboards");
-  nav.innerHTML = PAGES.map(([h,t])=>`<a href="${h}"${h===here?' aria-current="page"':""}>${t}</a>`).join("");
+  const root = MK.subdir ? "../" : "";
+  const mk = (MK.list||[]).length > 1 ? `<span class="azh-mkt" role="group" aria-label="Market">${MK.list.map(m=>{
+      const page = (m.skip||[]).includes(here) ? "index.html" : here;
+      return `<a href="${root}${m.subdir ? m.subdir + "/" : ""}${page}"${m.code===MK.code?' aria-current="true"':""} title="${m.name} market">${m.short}</a>`; }).join("")}</span>` : "";
+  nav.innerHTML = mk + PG.map(([h,t])=>`<a href="${h}"${h===here?' aria-current="page"':""}>${t}</a>`).join("");
   // refresh: 1) reload the newest published prices (skips this device's saved copy)
   //          2) start a new price update on GitHub (opens the workflow page; tap "Run workflow" there)
   const owner = (location.hostname.split(".")[0] || "azharudeenjm-lang"), repo = (location.pathname.split("/")[1] || "AZHSTK-Dashboard");

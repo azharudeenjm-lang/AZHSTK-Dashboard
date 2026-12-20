@@ -26,6 +26,7 @@ import numpy as np
 import pandas as pd
 
 from .config import DOCS
+from .config import SFX, TURN_DIV, TZ, TZ_LABEL, WEEK_END
 
 BASE_W, TIGHT, CMF_MIN, VOL_X, MIN_TURN_CR, STOP = 15, 0.30, 0.05, 2.0, 5.0, 0.12
 
@@ -37,16 +38,16 @@ def _r(x, n=2):
 def build(px, stocks, benchmark, today=None):
     """Writes docs/aplus.json (2-year signal log) and returns the summary for the page."""
     info = {s["sym"]: s for s in stocks}
-    cols = [s["sym"] + ".NS" for s in stocks if s.get("liquid") and s["sym"] + ".NS" in px["Close"].columns]
+    cols = [s["sym"] + SFX for s in stocks if s.get("liquid") and s["sym"] + SFX in px["Close"].columns]
     C, H, L = px["Close"][cols].ffill(limit=3), px["High"][cols], px["Low"][cols]
     O = px["Open"][cols] if "Open" in px else C
     V = px["Volume"][cols].where(lambda x: x > 0) if "Volume" in px else pd.DataFrame(np.nan, index=C.index, columns=cols)
     T = C.index
     # weekly bars (Friday weeks; the week in progress is kept and marked)
-    cw, hw, lw, vw = C.resample("W-FRI").last(), H.resample("W-FRI").max(), L.resample("W-FRI").min(), V.resample("W-FRI").sum(min_count=1)
+    cw, hw, lw, vw = C.resample(WEEK_END).last(), H.resample(WEEK_END).max(), L.resample(WEEK_END).min(), V.resample(WEEK_END).sum(min_count=1)
     keep = cw.notna().any(axis=1)
     cw, hw, lw, vw = cw[keep], hw[keep], lw[keep], vw[keep]
-    today = pd.Timestamp(today or pd.Timestamp.now(tz="Asia/Kolkata").date())
+    today = pd.Timestamp(today or pd.Timestamp.now(tz=TZ).date())
     forming = bool(len(cw)) and cw.index[-1] > today and T[-1].weekday() < 4
     # indicators
     pc = cw.shift()
@@ -65,11 +66,11 @@ def build(px, stocks, benchmark, today=None):
     v20 = vw.shift(1).rolling(20, min_periods=12)
     vx = vw / v20.mean()
     vsd = vw > v20.mean() + 2 * v20.std()
-    turn = (cw * vw).rolling(10, min_periods=6).mean() / 1e7
+    turn = (cw * vw).rolling(10, min_periods=6).mean() / TURN_DIV
     if benchmark in px["Close"].columns:
-        bw = px["Close"][benchmark].resample("W-FRI").last().reindex(cw.index).ffill()
+        bw = px["Close"][benchmark].resample(WEEK_END).last().reindex(cw.index).ffill()
     else:                       # no index: equal-weight market instead
-        bw = (1 + C.pct_change(fill_method=None).clip(-.2, .2).mean(axis=1)).cumprod().resample("W-FRI").last().reindex(cw.index)
+        bw = (1 + C.pct_change(fill_method=None).clip(-.2, .2).mean(axis=1)).cumprod().resample(WEEK_END).last().reindex(cw.index)
     rsr = cw.div(bw, axis=0)
     mrs = (rsr / rsr.rolling(52, min_periods=40).mean() - 1) * 100
     mrs_ok = (mrs.shift(1) > 0) & (mrs.shift(1) > mrs.shift(5))
@@ -81,7 +82,7 @@ def build(px, stocks, benchmark, today=None):
     S50 = C.rolling(50, min_periods=45).mean().to_numpy(float)
     RS = rs.to_numpy(float)
     day_of = {}                                   # week end -> last daily bar of that week
-    wk = T.to_period("W-FRI")
+    wk = T.to_period(WEEK_END)
     for k, p in enumerate(wk):
         day_of[p.end_time.normalize()] = k
     since = today - pd.Timedelta(days=730)
@@ -152,7 +153,7 @@ def build(px, stocks, benchmark, today=None):
     wl.sort(key=lambda x: (-x["score"], -(x["rs"] or 0)))
     names = {x[0]: info[x[0]]["name"] for x in log}
     names.update({x["sym"]: x["name"] for x in wl})
-    out = {"generated": pd.Timestamp.now(tz="Asia/Kolkata").strftime("%d %b %Y, %I:%M %p IST"), "since": since.strftime("%Y-%m-%d"),
+    out = {"generated": pd.Timestamp.now(tz=TZ).strftime("%d %b %Y, %I:%M %p " + TZ_LABEL), "since": since.strftime("%Y-%m-%d"),
            "forming": bool(forming), "params": {"base_w": BASE_W, "tight": TIGHT * 100, "cmf": CMF_MIN, "vol_x": VOL_X, "turn": MIN_TURN_CR, "stop": STOP * 100},
            "names": names, "sectors": {k: info[k].get("sector") for k in names}, "log": log, "watch": wl[:120],
            "has_volume": bool(np.isfinite(VX).any())}

@@ -27,6 +27,7 @@ import pandas as pd
 
 from .config import (ADX_TREND, CHOP_RANGE, CHOP_TRENDING, RSI_OVERBOUGHT,
                      RSI_OVERSOLD, WEEKLY_LIVE, ZONE_PARAMS)
+from .config import TZ, WEEK_END
 
 CODE = {"Oversold": "O", "Strong momentum": "B", "Extended": "D", "Divergence zone": "V",
         "Bullish": "U", "Bearish": "R", "Accumulation": "A", "Neutral": "N", "No data": "-"}
@@ -43,10 +44,10 @@ def weekly_bars(close, high, low, today=None, live=None):
     live=False keeps completed weeks only. Default comes from WEEKLY_LIVE.
     """
     live = WEEKLY_LIVE if live is None else live
-    c = close.resample("W-FRI").last()
-    h = high.resample("W-FRI").max()
-    l = low.resample("W-FRI").min()
-    today = pd.Timestamp(today or pd.Timestamp.now(tz="Asia/Kolkata").date())
+    c = close.resample(WEEK_END).last()
+    h = high.resample(WEEK_END).max()
+    l = low.resample(WEEK_END).min()
+    today = pd.Timestamp(today or pd.Timestamp.now(tz=TZ).date())
     done = (c.index <= today) | bool(live)   # live: also keep the week in progress
     c, h, l = c[done], h[done], l[done]
     keep = c.notna().any(axis=1)     # drop holiday-only weeks
@@ -228,7 +229,7 @@ def build_zones(close, high, low, tickers, tf="d", history=False, opens=None):
     if history and opens is not None:
         o = opens[[x for x in cols if x in opens.columns]]
         if tf == "w":
-            o = o.resample("W-FRI").first()
+            o = o.resample(WEEK_END).first()
         otail = o.reindex(dates)
     dstr = [d.strftime("%Y-%m-%d") for d in dates]
 

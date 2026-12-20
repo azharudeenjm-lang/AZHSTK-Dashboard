@@ -26,6 +26,7 @@ import pandas as pd
 
 from .config import SCREENER_EVENT_BARS as NB
 from .zones import weekly_bars
+from .config import SFX, TZ
 
 META = [
     ("t3_brk", "Broke a falling trendline touched 3+ times (weekly, 6+ months long)", "e"),
@@ -103,10 +104,10 @@ def detect(h, c):
 def build(px, stocks, rs_frame=None, today=None):
     """Returns (page rows dict, {ticker: screener conditions}, {ticker: chart geometry})."""
     info = {s["sym"]: s for s in stocks}
-    cols = [s["sym"] + ".NS" for s in stocks if s.get("liquid") and s["sym"] + ".NS" in px["Close"].columns]
+    cols = [s["sym"] + SFX for s in stocks if s.get("liquid") and s["sym"] + SFX in px["Close"].columns]
     c, h, l = weekly_bars(px["Close"][cols], px["High"][cols], px["Low"][cols])
     n = len(c.index)
-    today = pd.Timestamp(today or pd.Timestamp.now(tz="Asia/Kolkata").date())
+    today = pd.Timestamp(today or pd.Timestamp.now(tz=TZ).date())
     forming = bool(n) and c.index[-1] > today
     sma10 = c.rolling(10, min_periods=10).mean()
     rs_last = rs_frame.iloc[-1] if rs_frame is not None and len(rs_frame) else pd.Series(dtype=float)

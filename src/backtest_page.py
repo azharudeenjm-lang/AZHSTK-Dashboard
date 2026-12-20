@@ -5,6 +5,7 @@ import shutil
 from datetime import datetime, timedelta, timezone
 
 from .config import CACHE, DOCS
+from .config import TZ_LABEL, now_mkt
 
 OUT = CACHE / "site_backtest"
 COLS = ["sym", "sec", "in", "out", "pi", "po", "ret", "wk", "peak", "why", "best", "nifty", "open"]
@@ -12,8 +13,8 @@ COLS = ["sym", "sec", "in", "out", "pi", "po", "ret", "wk", "peak", "why", "best
 
 def render(payload):
     OUT.mkdir(parents=True, exist_ok=True)
-    ist = datetime.now(timezone(timedelta(hours=5, minutes=30)))
-    payload["generated"] = ist.strftime("%d %b %Y, %I:%M %p IST")
+    ist = now_mkt()
+    payload["generated"] = ist.strftime("%d %b %Y, %I:%M %p " + TZ_LABEL)
     trades = payload.pop("trades")
     dump = lambda o: json.dumps(o, separators=(",", ":"), allow_nan=False, default=str)
     for key, rows in trades.items():

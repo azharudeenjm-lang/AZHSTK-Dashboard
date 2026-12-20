@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 
 from .config import DOCS
+from .config import SFX, TZ, TZ_LABEL, WEEK_END
 
 K, MAX_WAIT, STOP_BUF = 2, 8, 0.005
 
@@ -29,11 +30,11 @@ def _r(x, n=2):
 
 def build(px, stocks, today=None):
     info = {s["sym"]: s for s in stocks}
-    cols = [s["sym"] + ".NS" for s in stocks if s.get("liquid") and s["sym"] + ".NS" in px["Close"].columns]
-    today = pd.Timestamp(today or pd.Timestamp.now(tz="Asia/Kolkata").date())
+    cols = [s["sym"] + SFX for s in stocks if s.get("liquid") and s["sym"] + SFX in px["Close"].columns]
+    today = pd.Timestamp(today or pd.Timestamp.now(tz=TZ).date())
     Cd, Hd, Ld = px["Close"][cols], px["High"][cols], px["Low"][cols]
     Od = px["Open"][cols] if "Open" in px else Cd
-    O, H, L, C = Od.resample("W-FRI").first(), Hd.resample("W-FRI").max(), Ld.resample("W-FRI").min(), Cd.resample("W-FRI").last()
+    O, H, L, C = Od.resample(WEEK_END).first(), Hd.resample(WEEK_END).max(), Ld.resample(WEEK_END).min(), Cd.resample(WEEK_END).last()
     keep = C.notna().any(axis=1)
     O, H, L, C = O[keep], H[keep], L[keep], C[keep]
     W = C.index
@@ -127,7 +128,7 @@ def build(px, stocks, today=None):
                     holds.append(sym)
     setups.sort(key=lambda x: (not x["in_zone"], -(x["rs"] or 0)))
     names = {r[0]: [info[r[0]]["name"], info[r[0]].get("sector")] for L_ in logs.values() for r in L_}
-    out = {"generated": pd.Timestamp.now(tz="Asia/Kolkata").strftime("%d %b %Y, %I:%M %p IST"), "since": since, "forming": forming,
+    out = {"generated": pd.Timestamp.now(tz=TZ).strftime("%d %b %Y, %I:%M %p " + TZ_LABEL), "since": since, "forming": forming,
            "week": ds[-1] if ds else None, "logs": logs, "setups": setups[:150], "names": names}
     try:
         DOCS.mkdir(parents=True, exist_ok=True)

@@ -1,12 +1,98 @@
-"""Central settings. Edit these to tune the dashboard."""
+"""Central settings. Edit these to tune the dashboard.
+
+One code base serves several markets. Pick one with `python run.py --market us`
+(or the MARKET environment variable); India ("in") is the default. Everything that
+differs between markets lives in MARKETS below, so adding a market (for example
+Saudi Arabia) means adding one entry there plus a universe builder for it.
+"""
+import os
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
-CACHE = DATA / "cache"
-DOCS = ROOT / "docs"          # GitHub Pages serves this folder
 
-BENCHMARK = "^NSEI"           # NIFTY 50. Use "^CRSLDX" for NIFTY 500.
+MARKETS = {
+    "in": {
+        "name": "India", "short": "India", "exchange": "NSE",
+        "suffix": ".NS",              # Yahoo ticker suffix (internal tickers always end in a 3-letter suffix)
+        "benchmark": "^NSEI", "bench_name": "NIFTY 50",   # use "^CRSLDX" for NIFTY 500
+        "tz": "Asia/Kolkata", "tz_label": "IST",
+        "open": (9, 15), "close": (15, 30),
+        "week_end": "W-FRI",          # last trading day of the week
+        "currency": "₹", "locale": "en-IN",
+        "turn_div": 1e7, "turn_unit": "Rs crore",   # traded value is shown in this unit
+        "min_turn": 1.0,              # liquid = 20-day average traded value at least this (in turn_unit)
+        "mcap_div": 1e7,              # market cap shown in Rs crore
+        "cost_pct": 0.3,              # round-trip costs used by the backtests
+        "subdir": "",                 # India pages stay at the site root
+        "nse_features": True,         # NSE-only features (ownership, halal list, circuit bands, TAM, themes)
+    },
+    "us": {
+        "name": "US", "short": "US", "exchange": "NYSE / Nasdaq",
+        "suffix": ".US",              # internal only: Yahoo uses the bare symbol (BRK.B.US -> BRK-B)
+        "benchmark": "^GSPC", "bench_name": "S&P 500",
+        "tz": "America/New_York", "tz_label": "ET",
+        "open": (9, 30), "close": (16, 0),
+        "week_end": "W-FRI",
+        "currency": "$", "locale": "en-US",
+        "turn_div": 1e6, "turn_unit": "$ million",
+        "min_turn": 10.0,             # $10M average daily traded value
+        "mcap_div": 1e6,              # market cap shown in $ million
+        "cost_pct": 0.1,
+        "subdir": "us",
+        "nse_features": False,
+    },
+    # Saudi Arabia, when added: suffix ".SR", benchmark "^TASI.SR", tz "Asia/Riyadh",
+    # open (10, 0), close (15, 0), week_end "W-THU" (Sunday-Thursday week), currency "SAR ".
+}
+
+MARKET = os.environ.get("MARKET", "in").lower()
+if MARKET not in MARKETS:
+    raise SystemExit(f"Unknown market {MARKET!r}; choose one of {', '.join(MARKETS)}")
+MKT = MARKETS[MARKET]
+SFX = MKT["suffix"]
+TZ = MKT["tz"]
+MKT_TZ = ZoneInfo(TZ)
+TZ_LABEL = MKT["tz_label"]
+WEEK_END = MKT["week_end"]
+TURN_DIV = MKT["turn_div"]
+INDIA = MARKET == "in"
+
+CACHE = DATA / "cache" / MKT["subdir"] if MKT["subdir"] else DATA / "cache"
+DOCS = ROOT / "docs" / MKT["subdir"] if MKT["subdir"] else ROOT / "docs"   # GitHub Pages serves docs/
+PAGES_PREFIX = MKT["subdir"] + "/" if MKT["subdir"] else ""                # where this market sits on the site
+
+
+# Markets shown in the India | US switch on every page. Add "ksa" here once it has its own run.
+LIVE_MARKETS = ["in", "us"]
+NSE_ONLY_PAGES = ["themes.html", "tam.html"]      # tabs that exist only where nse_features is on
+
+
+def market_nav():
+    """What the page navigation needs to know: this market and where the others live."""
+    lst = [{"code": k, "short": m["short"], "name": m["name"], "subdir": m["subdir"],
+            "skip": [] if m["nse_features"] else NSE_ONLY_PAGES}
+           for k, m in MARKETS.items() if k in LIVE_MARKETS]
+    return {"code": MARKET, "subdir": MKT["subdir"], "list": lst,
+            "skip": [] if MKT["nse_features"] else NSE_ONLY_PAGES}
+
+
+def now_mkt():
+    """Current time in the market's own time zone."""
+    return datetime.now(MKT_TZ)
+
+
+def yahoo(t):
+    """Internal ticker -> Yahoo ticker. US tickers carry a ".US" tag internally so every
+    module can strip a 3-letter suffix the same way; Yahoo wants the bare symbol."""
+    if t.endswith(".US"):
+        return t[:-3].replace(".", "-").replace("/", "-")
+    return t
+
+
+BENCHMARK = MKT["benchmark"]
 PRICE_HISTORY = "5y"          # weekly Ichimoku needs ~80 weeks of warm-up
 BATCH_SIZE = 150              # tickers per yfinance download call
 
@@ -16,7 +102,7 @@ TAIL_DAILY = 10               # points of tail on the daily RRG
 TAIL_WEEKLY = 8               # points of tail on the weekly RRG
 
 # A stock enters sector indices and RRGs only if it is liquid enough
-MIN_AVG_TURNOVER_CR = 1.0     # 20-day average traded value, in Rs crore
+MIN_AVG_TURNOVER_CR = MKT["min_turn"]   # 20-day average traded value, in the market's turn_unit (Rs crore / $ million)
 MIN_HISTORY_DAYS = 120
 
 # Sectors with fewer liquid stocks than this are left off the sector RRG
@@ -97,8 +183,8 @@ WEEKLY_LIVE = True
 BACKTEST = {
     "history": "10y",          # weekly bars downloaded straight from Yahoo
     "floors": [55, 60, 65],    # Extended-zone RSI floors to compare
-    "cost_pct": 0.3,           # round-trip brokerage + taxes + slippage, in %
-    "min_turnover_cr": 1.0,    # liquid at entry: avg daily traded value, Rs crore
+    "cost_pct": MKT["cost_pct"],   # round-trip brokerage + taxes + slippage, in %
+    "min_turnover_cr": MKT["min_turn"],   # liquid at entry: avg daily traded value, turn_unit
 }
 
 # ---------- Trade setups (setups.html): monthly filter, weekly setup, daily timing ----------

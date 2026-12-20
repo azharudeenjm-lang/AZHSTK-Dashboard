@@ -22,6 +22,7 @@ import numpy as np
 import pandas as pd
 
 from .config import DOCS
+from .config import SFX, TZ, TZ_LABEL
 
 COST = 0.15
 META = [
@@ -136,13 +137,13 @@ def _simulate(j, p, s, e_, setup, lv, Ov, Hv, Lv, Cv):
 
 def build(px, stocks, today=None):
     info = {s["sym"]: s for s in stocks}
-    cols = [s["sym"] + ".NS" for s in stocks if s.get("liquid") and s["sym"] + ".NS" in px["Close"].columns]
+    cols = [s["sym"] + SFX for s in stocks if s.get("liquid") and s["sym"] + SFX in px["Close"].columns]
     C = px["Close"][cols].ffill(limit=3)
     H, L = px["High"][cols].fillna(C), px["Low"][cols].fillna(C)
     O = (px["Open"][cols] if "Open" in px else C).fillna(C)
     idx = C.index
     n = len(idx)
-    today = pd.Timestamp(today or pd.Timestamp.now(tz="Asia/Kolkata").date())
+    today = pd.Timestamp(today or pd.Timestamp.now(tz=TZ).date())
     since = (today - pd.Timedelta(days=730)).strftime("%Y-%m-%d")
     rs = ((C / C.shift(126) - 1).rank(axis=1, pct=True) * 100).to_numpy(float)     # 6-month return rank (as tested)
     s50 = C.rolling(50, min_periods=45).mean().to_numpy(float)
@@ -258,7 +259,7 @@ def build(px, stocks, today=None):
             "wr": lambda x: x[1] >= cut3}
     logs = {k: [x for x in v if keep[k](x) and (k[1] != "b" or x[10])] for k, v in logs.items()}
     names = {r_[0]: [info[r_[0]]["name"], info[r_[0]].get("sector")] for L_ in logs.values() for r_ in L_}
-    page = {"generated": pd.Timestamp.now(tz="Asia/Kolkata").strftime("%d %b %Y, %I:%M %p IST"), "since": since, "cut3": cut3,
+    page = {"generated": pd.Timestamp.now(tz=TZ).strftime("%d %b %Y, %I:%M %p " + TZ_LABEL), "since": since, "cut3": cut3,
             "asof": ds[-1], "breadth": _r(brd[-1], 0), "rows": out_rows, "logs": logs, "names": names, "stats": stats}
     try:
         DOCS.mkdir(parents=True, exist_ok=True)

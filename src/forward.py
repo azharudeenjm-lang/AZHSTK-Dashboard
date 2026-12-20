@@ -23,7 +23,9 @@ import os
 import numpy as np
 import pandas as pd
 
+from .config import PAGES_PREFIX
 from .config import CACHE, DOCS
+from .config import SFX, TZ
 
 CAPITAL = 1_000_000
 SLOTS = 10
@@ -41,7 +43,7 @@ def _load():
     if repo:                     # cache lost: read back the last published copy
         try:
             import requests
-            r = requests.get(f"https://raw.githubusercontent.com/{repo}/gh-pages/forward.json", timeout=20)
+            r = requests.get(f"https://raw.githubusercontent.com/{repo}/gh-pages/{PAGES_PREFIX}forward.json", timeout=20)
             if r.ok and r.text.startswith("{"):
                 print("  forward test: restored from the published copy")
                 return r.json()
@@ -73,7 +75,7 @@ def _step(st, fu, c, l, sma, sig, rs, w, w_done, price, when, week_id):
             px_ = price.get(s)
             if px_ is None:
                 continue
-            sm = srow.get(s + ".NS") if srow is not None else None
+            sm = srow.get(s + SFX) if srow is not None else None
             trail = max(p["sl"], sm if sm is not None and np.isfinite(sm) else -1)
             p["trail"] = round(float(trail), 2)
             p["best"] = max(p.get("best", p["ep"]), px_)
@@ -123,8 +125,8 @@ def update(frames, px, stocks, fu, benchmark, today, full_run=True, demo=False):
     w = c.index[-1]                                                        # this week (in progress or just completed)
     info = {s["sym"]: s for s in stocks}
     latest = px["Close"].ffill().iloc[-1]
-    price = {t[:-3]: float(v) for t, v in latest.items() if t.endswith(".NS") and np.isfinite(v)}
-    now = pd.Timestamp.now(tz="Asia/Kolkata")
+    price = {t[:-3]: float(v) for t, v in latest.items() if t.endswith(SFX) and np.isfinite(v)}
+    now = pd.Timestamp.now(tz=TZ)
     when = f"{today} {now:%H:%M}"
     st = None if demo else _load()
     if demo:                     # demo: replay the last 30 weeks, one check per week, so the page has trades to show

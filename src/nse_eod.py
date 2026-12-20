@@ -21,6 +21,7 @@ import pandas as pd
 import requests
 
 from .config import CACHE
+from .config import MKT_TZ, SFX
 
 DIR = CACHE / "nse_eod"
 HOSTS = ["https://nsearchives.nseindia.com", "https://archives.nseindia.com"]
@@ -29,7 +30,7 @@ HEAD = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537
         "Accept": "*/*", "Referer": "https://www.nseindia.com/"}
 SERIES = {"EQ", "BE", "BZ", "SM", "ST"}
 INDEX_NAME = {"^NSEI": "Nifty 50", "^CRSLDX": "Nifty 500"}
-IST = timezone(timedelta(hours=5, minutes=30))
+IST = MKT_TZ
 
 
 def _get(session, path):
@@ -142,7 +143,7 @@ def patch(out, benchmark, days=None, session=None):
         if eq is None:
             continue                       # holiday, weekend, or not published yet
         ts = pd.Timestamp(d)
-        eq = eq.assign(t=eq["sym"] + ".NS").drop_duplicates("t").set_index("t")
+        eq = eq.assign(t=eq["sym"] + SFX).drop_duplicates("t").set_index("t")
         eq = eq[eq.index.isin(cols)]
         if ts not in out["Close"].index:
             for f in out:
