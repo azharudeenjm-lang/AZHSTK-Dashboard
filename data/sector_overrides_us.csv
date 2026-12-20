@@ -1,0 +1,4 @@
+# Your own sector fixes for US stocks: SYMBOL,Sector (one per line). Use one of the 11 names:
+# Technology, Financial Services, Healthcare, Consumer Cyclical, Consumer Defensive, Industrials,
+# Energy, Utilities, Real Estate, Basic Materials, Communication Services
+symbol,sector
