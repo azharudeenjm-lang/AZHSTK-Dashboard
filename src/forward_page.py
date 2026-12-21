@@ -46,7 +46,7 @@ svg.eq{width:100%;height:auto;display:block}
 <section class="panel"><h2>Open positions</h2><div class="tbl"><table id="pos"></table></div></section>
 <section class="panel" id="pendsec"><h2>Qualifying now, not bought</h2><p class="sub">These stocks meet the Buy criteria right now but were not bought: all 10 slots are full, it was already sold this week, or (for the A/B portfolio) its grade is lower.</p><div class="tbl"><table id="pend"></table></div></section>
 <section class="panel"><h2>Closed trades</h2><div class="tbl"><table id="closed"></table></div></section>
-<p class="note">Rules: checked on every price update. Sell when the price is below the trailing stop (the higher of the breakout-week low and the 10-week average of completed weeks). Buy when a stock meets the Buy criteria with this week's bar so far (above its 12-week high, up 8%+ on the week, RS top 20%, within 5% of its 52-week high), strongest first, up to 10 stocks, about 10% each, whole shares, stop-loss at the week's low so far. A stock sold this week is not bought back the same week. 0.15% cost on each buy and sell. Prices are about 15 minutes delayed and checks are about 30 minutes apart, so real fills will differ. Paper trading only, not investment advice.</p>
+<p class="note">Rules: checked on every price update. Sell when the price is below the trailing stop (the higher of the breakout-week low and the 10-week average of completed weeks). Buy when a stock meets the Buy criteria with this week's bar so far (above its 12-week high, up 8%+ on the week, RS top 20%, within 5% of its 52-week high), strongest first, up to 10 stocks, about 10% each, whole shares, stop-loss at the week's low so far. A stock sold this week is not bought back the same week. 0.15% cost on each buy and sell. Prices are about 15 minutes delayed and checks are about 15 minutes apart, so real fills will differ. Paper trading only, not investment advice.</p>
 </div>
 <script>
 const D = __DATA__;
@@ -62,7 +62,7 @@ if (!D.books[cur]) cur = "all";
 document.getElementById("gen").textContent = `Updated ${D.generated}. Last check: ${D.last_week ? dl(D.last_week) + " IST" : "none yet"}.`;
 const H = D.hist || [], first = H.length ? H[0] : null;
 const days = Math.max(0, Math.round((new Date() - new Date(D.start+"T00:00:00"))/864e5));
-document.getElementById("intro").innerHTML = `Started <b>${dl(D.start)}</b> (${days} days ago) with <b>${rs_(D.capital)}</b> in each portfolio. It trades the Buy criteria rule automatically on every price update (about every 30 minutes while the market is open, plus the evening run): stocks are sold as soon as the price is below the trailing stop and bought as soon as they qualify. Nothing is back-filled, so these are true out-of-sample results.`;
+document.getElementById("intro").innerHTML = `Started <b>${dl(D.start)}</b> (${days} days ago) with <b>${rs_(D.capital)}</b> in each portfolio. It trades the Buy criteria rule automatically on every price update (about every 15 minutes while the market is open, plus the evening run): stocks are sold as soon as the price is below the trailing stop and bought as soon as they qualify. Nothing is back-filled, so these are true out-of-sample results.`;
 function draw(){
   const B = D.books[cur], keys = Object.keys(D.books);
   document.getElementById("books").innerHTML = keys.map(k=>`<button role="tab" data-b="${k}" aria-selected="${k===cur}">${esc(D.books[k].name)}</button>`).join("");

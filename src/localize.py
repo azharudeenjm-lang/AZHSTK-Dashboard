@@ -77,6 +77,9 @@ US = [
      "on every US-listed stock from 2020 to 2026, this rule lost about 3% a year (worst fall 89%) while the S&P 500 made about 12% a year. "
      "The damage came from small-cap spikes that collapsed the next week; tighter stops, a $5 price floor, higher liquidity and other "
      "push and breadth levels did not fix it. Treat the US list as a watchlist, not as buy signals."),
+    # US prices refresh hourly, not every 15 minutes
+    (r'checks are about 15 minutes apart', 'checks are about an hour apart'),
+    (r'about every 15 minutes while the market is open', 'about every hour while the market is open'),
 ]
 
 

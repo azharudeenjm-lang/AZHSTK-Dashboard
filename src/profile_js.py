@@ -485,7 +485,7 @@ function alertBlock(s, p){
       <button type="button" id="al-add" style="cursor:pointer;font:inherit;font-weight:600;padding:5px 12px;border-radius:8px">＋ Add alert</button>
       <button type="button" id="al-copy" style="cursor:pointer;font:inherit;padding:5px 12px;border-radius:8px">Copy line</button>
       <a id="al-list" target="_blank" rel="noopener" style="align-self:center;font-size:.85rem">My alerts</a></div>
-    <p class="pf-mut" style="font-size:.8rem;margin:6px 0 0"><b>Add alert</b> opens a ready-filled GitHub issue: just tap <b>Submit new issue</b>. Every open "Alert:" issue is an active alert; close the issue to stop it. When an alert is sent, it is also noted on its issue. Checked on every update (every 30 minutes in market hours).</p></details>`;
+    <p class="pf-mut" style="font-size:.8rem;margin:6px 0 0"><b>Add alert</b> opens a ready-filled GitHub issue: just tap <b>Submit new issue</b>. Every open "Alert:" issue is an active alert; close the issue to stop it. When an alert is sent, it is also noted on its issue. Checked on every update (every 15 minutes in market hours).</p></details>`;
 }
 function wireAlert(s, p){
   const k = dlg.querySelector("#al-k"), v = dlg.querySelector("#al-v"), out = dlg.querySelector("#al-line"), b = dlg.querySelector("#al-copy");

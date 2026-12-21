@@ -1,4 +1,4 @@
-"""WhatsApp (and Telegram) alerts, checked on every dashboard update (every 30 minutes in market hours
+"""WhatsApp (and Telegram) alerts, checked on every dashboard update (every 15 minutes in market hours
 and after the close).
 
 Where the alert list comes from (both are read and merged):
