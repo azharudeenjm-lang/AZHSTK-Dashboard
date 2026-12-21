@@ -39,8 +39,10 @@ exact rules for whichever timeframe you are viewing under "How each zone is deci
 5. Your page is at `https://<your-username>.github.io/nse-sector-radar/`.
    Bookmark it on your phone.
 
-After that it updates on its own: prices, RRG and news every weekday at 5:15 PM IST,
-fundamentals every Saturday morning.
+After that it updates on its own: prices every 15 minutes while NSE is open, a full
+refresh (prices, RRG, news) every weekday at 5:15 PM IST, fundamentals every Saturday
+morning. The timer that starts these runs is set up once on cron-job.org, because
+GitHub's own scheduled runs arrive hours late: see `SCHEDULE.txt`.
 
 ## US market (and later others)
 
@@ -54,9 +56,9 @@ the site root; the US lives under `/us/` (for example `.../AZHSTK-Dashboard/us/`
   Yahoo's screener; your fixes go in `data/sector_overrides_us.csv`.
 - Benchmark: S&P 500. Sector charts link to the SPDR sector funds (XLK, XLF, ...).
 - Liquid = $10 million+ average daily traded value. Backtest costs 0.1% round trip.
-- Schedule (UTC cron, US clocks shift with daylight saving): full run 21:30 UTC
-  Mon-Fri (after the close), intraday refresh at 15:45, 17:45 and 19:45 UTC, fundamentals
-  Saturday 06:00 UTC. Run it by hand from Actions > Update dashboard > Run workflow and
+- Schedule (New York time, so daylight saving is automatic): prices every hour
+  10 AM - 3 PM, full run 4:30 PM Mon-Fri (after the close), fundamentals Saturday
+  06:00 UTC. See `SCHEDULE.txt`. Run it by hand from Actions > Update dashboard > Run workflow and
   pick **US** in the Market menu.
 - India-only for now: halal check, NSE ownership/pledge alerts, circuit bands, TAM
   screener, Themes, WhatsApp/Telegram alerts.

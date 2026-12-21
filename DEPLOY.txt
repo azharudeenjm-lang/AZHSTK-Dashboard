@@ -1,28 +1,14 @@
-AZHSTK update: US market + India | US switch
-=============================================
-Upload these files to the repository on GitHub (Add file > Upload files), keeping the folders:
+AZHSTK update: 15-minute NSE / hourly US price refresh
+======================================================
+Upload these to the repository (Add file > Upload files), keeping the folders:
 
-Repo root (top level):     run.py, README.md
-src/ folder:               all 39 .py files in src/ (35 changed, 4 new: universe_us.py,
-                           earnings_us.py, localize.py, yfx.py)
-data/ folder:              sector_overrides_us.csv (new; your US sector fixes go here)
-.github/workflows/ folder: update.yml (changed: US schedule, Market menu, publish step
-                           that keeps both markets)
+Repo root:                 README.md, SCHEDULE.txt (new: timer setup)
+src/ folder:               forward_page.py, localize.py, notify.py, profile_js.py
+                           (wording only: "every 30 minutes" -> "every 15 minutes", US says hourly)
+.github/workflows/ folder: update.yml (new scheduling; see the comment at its top)
 
-Easiest: open the unzipped folder and drag its contents (src, data, .github, run.py,
-README.md) into the upload box. GitHub keeps the folder paths.
-Note: .github is a hidden folder on Mac (Cmd+Shift+. shows it). If it is fiddly, open
+.github is a hidden folder on Mac (Cmd+Shift+. shows it). If it is fiddly, open
 .github/workflows/update.yml on GitHub, click the pencil, and paste the new file over it.
 
-India keeps working exactly as before (same pages, same schedule, same cache).
-
-First US run (do this once after uploading):
-  Actions > Update dashboard > Run workflow > Market: US
-  Tick "Refresh fundamentals too". About 1.5 to 2 hours the first time (it fetches
-  Yahoo fundamentals for ~5,700 stocks); later runs take about 45 minutes.
-  Pages appear at  https://azharudeenjm-lang.github.io/AZHSTK-Dashboard/us/
-  The India | US switch at the top of every page links the two.
-
-After that it runs on its own:
-  full refresh 21:30 UTC Mon-Fri (12:30 AM Riyadh), intraday 15:45 / 17:45 / 19:45 UTC
-  (6:45 / 8:45 / 10:45 PM Riyadh), fundamentals Saturday 06:00 UTC (9 AM Riyadh).
+Then do the one-time timer setup in SCHEDULE.txt (GitHub token + cron-job.org).
+Without it, runs only come from GitHub's own timer, which arrives hours late.
