@@ -1,21 +1,25 @@
 name: Update dashboard
 
+# GitHub's own timer (cron) is unreliable for this repo: its runs arrive 6 to 20 hours
+# late, so the dashboard is driven by an outside timer instead (cron-job.org, see
+# SCHEDULE.txt). That timer starts this workflow every 15 minutes with Market = Auto,
+# and the "plan" job below decides from the clock what is due:
+#   India: quick price refresh every 15 min 9:15 AM - 3:30 PM IST (Mon-Fri),
+#          full refresh 5:15 PM IST, fundamentals + backtest Saturday 9:00 AM IST
+#   US:    quick price refresh every hour 10 AM - 3 PM New York (Mon-Fri),
+#          full refresh 4:30 PM New York, fundamentals Saturday 06:00 UTC
+# New York times follow daylight saving on their own. Anything else: nothing to do.
 on:
   schedule:
-    # India (NSE)
-    - cron: "45 11 * * 1-5"   # 5:15 PM IST, Mon-Fri, after market close (full refresh)
-    - cron: "15,45 4-9 * * 1-5"   # every 30 min, 9:45 AM - 3:15 PM IST: quick intraday refresh
-    - cron: "30 3 * * 6"      # 9:00 AM IST Saturday: weekly fundamentals refresh
-    # US (NYSE / Nasdaq). GitHub cron is UTC; US clocks shift an hour for daylight saving.
-    - cron: "30 21 * * 1-5"   # 4:30 PM New York in winter (5:30 PM in summer), after the close: full refresh
-    - cron: "45 15,17,19 * * 1-5"   # every 2 hours during US hours: quick intraday refresh (~25 min for ~5,700 stocks)
-    - cron: "0 6 * * 6"       # Saturday: weekly US fundamentals refresh
+    # fallback only, in case the outside timer stops: GitHub fires it late and seldom,
+    # and the plan job does whatever is due at the moment it actually runs
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
     inputs:
       market:
-        description: "Market"
+        description: "Market (Auto = whatever is due now, used by the 15-minute timer)"
         type: choice
-        options: [India, US]
+        options: [India, US, Auto]
         default: India
       intraday:
         description: "Quick intraday refresh (today's prices only)"
@@ -36,20 +40,85 @@ on:
 
 permissions:
   contents: write
+  actions: read        # the plan job looks at recent runs so a late fallback run doesn't repeat one
   issues: write        # reads your "Alert: ..." issues and notes on them when an alert is sent
 
-concurrency:
-  group: dashboard     # one run at a time, so the India and US runs never publish over each other
-  cancel-in-progress: false
-
-env:
-  # which market this run is for: US schedules and "US" in the Run workflow menu; India otherwise
-  MARKET: ${{ (github.event.schedule == '30 21 * * 1-5' || github.event.schedule == '45 15,17,19 * * 1-5' || github.event.schedule == '0 6 * * 6' || inputs.market == 'US') && 'us' || 'in' }}
-
 jobs:
-  update:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event.schedule == '15,45 4-9 * * 1-5' && 25 || github.event.schedule == '45 15,17,19 * * 1-5' && 60 || 300 }}
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      market: ${{ steps.plan.outputs.market }}
+      mode: ${{ steps.plan.outputs.mode }}
+      timeout: ${{ steps.plan.outputs.timeout }}
+    steps:
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_MARKET: ${{ inputs.market }}
+          IN_INTRADAY: ${{ inputs.intraday }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        shell: python3 {0}
+        run: |
+          import datetime as dt, json, os, subprocess
+          from zoneinfo import ZoneInfo
+          now = dt.datetime.now(dt.timezone.utc)
+          ev, mk = os.environ["EVENT"], os.environ.get("IN_MARKET", "")
+
+          def due():
+              """(market, mode) due right now, or None. mode: intraday | full | weekly"""
+              ist, ny = now.astimezone(ZoneInfo("Asia/Kolkata")), now.astimezone(ZoneInfo("America/New_York"))
+              t_in, t_us = ist.hour * 60 + ist.minute, ny.hour * 60 + ny.minute
+              if ist.weekday() < 5 and 9 * 60 + 15 <= t_in < 15 * 60 + 45: return "in", "intraday"
+              if ist.weekday() < 5 and 17 * 60 + 15 <= t_in < 17 * 60 + 30: return "in", "full"
+              if ist.weekday() == 5 and 9 * 60 <= t_in < 9 * 60 + 15: return "in", "weekly"
+              if ny.weekday() < 5 and 10 <= ny.hour <= 15 and ny.minute < 15: return "us", "intraday"
+              if ny.weekday() < 5 and 16 * 60 + 30 <= t_us < 16 * 60 + 45: return "us", "full"
+              if now.weekday() == 5 and now.hour == 6 and now.minute < 15: return "us", "weekly"
+              return None
+
+          if ev == "workflow_dispatch" and mk in ("India", "US"):
+              plan = ("us" if mk == "US" else "in", "intraday" if os.environ.get("IN_INTRADAY") == "true" else "manual")
+          else:
+              plan = due()
+              if plan and ev == "schedule":
+                  # the fallback timer: skip if the outside timer already started a run in the last 12 minutes
+                  since = (now - dt.timedelta(minutes=12)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                  r = subprocess.run(["gh", "api", f"repos/{os.environ['REPO']}/actions/workflows/update.yml/runs?created=%3E%3D{since}&per_page=20"],
+                                     capture_output=True, text=True)
+                  try:
+                      runs = [x for x in json.loads(r.stdout)["workflow_runs"] if str(x["id"]) != os.environ["RUN_ID"]]
+                  except Exception:
+                      runs = []
+                  if runs:
+                      print(f"another run started at {runs[0]['created_at']}; skipping")
+                      plan = None
+          if plan:
+              market, mode = plan
+              timeout = 25 if (market, mode) == ("in", "intraday") else 60 if mode == "intraday" else 300
+          else:
+              market, mode, timeout = "in", "none", 5
+          print(f"{now:%Y-%m-%d %H:%M} UTC, event {ev}: market {market}, mode {mode}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"run={'true' if plan else 'false'}\nmarket={market}\nmode={mode}\ntimeout={timeout}\n")
+
+  update:
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.timeout) }}
+    # one update at a time, so the India and US runs never publish over each other.
+    # Set on this job (not the whole workflow) so the 15-minute timer runs that have
+    # nothing to do never queue behind a long run or push a due one out of the queue.
+    concurrency:
+      group: dashboard
+      cancel-in-progress: false
+    env:
+      MARKET: ${{ needs.plan.outputs.market }}
+      MODE: ${{ needs.plan.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
 
@@ -87,11 +156,11 @@ jobs:
           ALERTS_TOKEN: ${{ secrets.ALERTS_TOKEN }}   # needed only with ALERTS_REPO: a token with Issues read/write on that repo
         run: |
           ARGS=""
-          if [ "${{ github.event.schedule }}" = "30 3 * * 6" ] || [ "${{ github.event.schedule }}" = "0 6 * * 6" ]; then ARGS="--fundamentals --backtest"; fi
+          if [ "$MODE" = "weekly" ]; then ARGS="--fundamentals --backtest"; fi
           if [ "${{ inputs.fundamentals }}" = "true" ]; then ARGS="$ARGS --fundamentals"; fi
           if [ "${{ inputs.backtest }}" = "true" ]; then ARGS="$ARGS --backtest"; fi
           if [ "${{ inputs.buy_backtest }}" = "true" ]; then ARGS="$ARGS --buy-backtest"; fi
-          if [ "${{ github.event.schedule }}" = "15,45 4-9 * * 1-5" ] || [ "${{ github.event.schedule }}" = "45 15,17,19 * * 1-5" ] || [ "${{ inputs.intraday }}" = "true" ]; then ARGS="--intraday"; fi
+          if [ "$MODE" = "intraday" ]; then ARGS="--intraday"; fi
           echo "market: $MARKET, options: $ARGS"
           python -u run.py --market "$MARKET" $ARGS
 
