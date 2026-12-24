@@ -261,7 +261,7 @@ def main():
                     sg[tf_].setdefault(sym_ + SFX, {}).update({"hl_nofail": 1, **({"hl_ok": 1} if h_["s"] == "ok" else {})})
     except Exception as e:
         print(f"  ! halal check skipped: {str(e)[:120]}")
-    by_rec, tp, tt_rec = {}, None, {}
+    by_rec, tp, tt_rec, pf_geo = {}, None, {}, {}
     # Buy criteria tab: weekly momentum breakouts with stop-loss and trailing stop
     from src import buy, buy_page
     try:
@@ -320,6 +320,15 @@ def main():
             print(f"  weekly SMC: {sm_['n']} trades in 2 years, {sm_['setups']} setups waiting, {sm_['open']} open")
         except Exception as e:
             print(f"  ! weekly SMC skipped: {str(e)[:120]}")
+        try:            # Schiff Pitchfork (weekly); writes docs/pitchfork.json for its tab
+            from src import pitchfork
+            pf_, pf_sc, pf_geo = pitchfork.build(px, stocks)
+            for tf in ("d", "w"):
+                for t, r in pf_sc[tf].items():
+                    sg[tf].setdefault(t, {}).update(r)
+            print(f"  Schiff Pitchfork: {pf_['now']} liquid stocks with a fork, at a support line {pf_['at']}, trades in 2 years {pf_['trades']}")
+        except Exception as e:
+            print(f"  ! Schiff Pitchfork skipped: {str(e)[:120]}")
         by_page.pop("logs", None)
         buy_page.render(clean(by_page))
         for t, r in by_sc.items():
@@ -409,7 +418,7 @@ def main():
     profiles.write(clean(stocks), clean(sectors), clean({"d": zd, "w": zw}), clean({"d": hd, "w": hw}),
                    clean({"d": ld, "w": lw}), fmap, {"d": dates_d, "w": dates_w}, gen,
                    {"partial": partial, "asof": asof}, clean(su), clean(mon),
-                   extra={"rs": rs, "earn": earn, "fib": clean(fibs), "sg": sg, "ser": clean(ser), "geo": clean(geo), "ew": clean(ewg), "nw": nws, "fu": clean(fu), "al": own_al, "by": clean(by_rec), "th": th_chips, "tt": clean(tt_rec), "hl": hl})
+                   extra={"rs": rs, "earn": earn, "fib": clean(fibs), "sg": sg, "ser": clean(ser), "geo": clean(geo), "ew": clean(ewg), "nw": nws, "fu": clean(fu), "al": own_al, "by": clean(by_rec), "th": th_chips, "tt": clean(tt_rec), "hl": hl, "pf": clean(pf_geo)})
     try:
         profiles.write_long(px, tick, {"d": dates_d, "w": dates_w})
     except Exception as e:

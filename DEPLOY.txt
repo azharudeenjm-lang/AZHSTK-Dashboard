@@ -1,14 +1,12 @@
-AZHSTK update: 15-minute NSE / hourly US price refresh
-======================================================
-Upload these to the repository (Add file > Upload files), keeping the folders:
+AZHSTK update: Schiff Pitchfork with named lines (v3, replaces the earlier pitchfork zips)
+===============================
+Upload to the repository (Add file > Upload files), keeping the folder:
 
-Repo root:                 README.md, SCHEDULE.txt (new: timer setup)
-src/ folder:               forward_page.py, localize.py, notify.py, profile_js.py
-                           (wording only: "every 30 minutes" -> "every 15 minutes", US says hourly)
-.github/workflows/ folder: update.yml (new scheduling; see the comment at its top)
+Repo root:    run.py, DEPLOY.txt
+src/ folder:  pitchfork.py (new), buy_page.py, levels_page.py, profile_js.py, profiles.py, pwa.py, screener_page.py, signals.py
 
-.github is a hidden folder on Mac (Cmd+Shift+. shows it). If it is fiddly, open
-.github/workflows/update.yml on GitHub, click the pencil, and paste the new file over it.
+The workflow file does not change, and no extra box needs a tick: the next normal
+India or US run (including the 15-minute refresh) fills in the new tab.
 
-Then do the one-time timer setup in SCHEDULE.txt (GitHub token + cron-job.org).
-Without it, runs only come from GitHub's own timer, which arrives hours late.
+The TradingView indicator (AZHSTK_SR_Trendlines_v3.pine) is separate: paste it into the
+Pine Editor over the old version and save.
