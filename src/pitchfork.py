@@ -1,8 +1,10 @@
 """Schiff Pitchfork, drawn automatically from the latest swings.
 
 Drawing (same as TradingView's "Schiff Pitchfork" tool on a log chart; checked against a hand-drawn one
-on PINELABS, Dec 2026):
+on PINELABS daily and SETL weekly, Dec 2026):
   A, B, C are three swings in a row. Rising fork: low, high, higher low. Falling fork: high, low, lower high.
+  A is where the move into B began: it steps back to an earlier, more extreme swing while the pullback in
+  between gave back less than 61.8% of the leg before it (just a pause inside the same move).
   The handle keeps A's week but sits at the price halfway between A and B. The median line runs from the
   handle through the midpoint of B and C; the outer lines run parallel to it through B and C, the 0.5 lines
   halfway between. Everything is worked out in log prices.
@@ -26,11 +28,11 @@ Weekly signals:
 "With momentum filters" adds: RS 80+, week up 8% or more, market breadth above 60%.
 
 Tested on NSE prices, Jan 2020 - Dec 2026 (today's stock list, 0.3% costs):
-  on its own the fork adds little: +5.6% per trade, +0.2% since 2024;
-  median reclaim with the momentum filters: 1,255 trades, 46% won, +13.3% per trade against +10.2% for the
-  Buy criteria rule, but only level with it since 2024 (+2.8% against +3.0%).
-  Weekly line filters, 2020-2026: buying at a support line made +0.8% to +1.5% per trade (about nothing
-  since 2024); crossing R1 or R2 +4.3% to +4.9%, or +11% with the momentum filters.
+  on its own the fork adds little: +5.4% per trade, +0.3% since 2024;
+  median reclaim with the momentum filters: 1,346 trades, 47% won, +13.1% per trade against +10.2% for the
+  Buy criteria rule, but no better since 2024 (+2.2% against +3.0%).
+  Weekly line filters, 2020-2026: buying at a support line made +0.9% to +1.6% per trade (about nothing
+  since 2024); crossing R1 or R2 +4.2% to +4.8%, or +11% to +12% with the momentum filters.
   So it is a separate tab and screener conditions, not part of the Buy criteria rule.
 """
 import json
@@ -64,9 +66,29 @@ RS_MIN, WK_MIN, BR_MIN, NEAR = 0.80, 0.08, 0.60, 0.03
 K = 3                 # a swing high / low beats this many weeks on each side (so it is confirmed K weeks later)
 MIN_SPAN = 6          # weeks from A to C
 MAX_AGE = 52          # a fork is dropped this many weeks after C
+MAX_SPAN = 100        # weeks from A to C at most
+DEEP = 0.618          # a pullback that gives back this much of the leg before it (in log prices) starts a new move
 
 
-def forks_by_bar(c, h, l, k=K, min_span=MIN_SPAN, max_age=MAX_AGE):
+def _start(piv, max_span):
+    """Which swing the move into B started from: position of A in piv (B is piv[-2], C is piv[-1]).
+    Starts at the swing just before B and steps back to an earlier, more extreme one as long as the pullback
+    between them was shallow: it gave back less than DEEP of the leg before it, so it was a pause inside
+    the same move. A deep pullback means a new move, so A stays there."""
+    i, s = len(piv) - 3, 1 if piv[-1][0] == "L" else -1
+    while i >= 2:
+        far, turn, near = piv[i - 2], piv[i - 1], piv[i]
+        if not (0 < s * far[2] < s * near[2] if s > 0 else far[2] > near[2] > 0) or s * turn[2] >= s * piv[-2][2]:
+            break
+        if piv[-1][1] - far[1] > max_span:
+            break
+        if np.log(turn[2] / near[2]) / np.log(turn[2] / far[2]) >= DEEP:
+            break
+        i -= 2
+    return i
+
+
+def forks_by_bar(c, h, l, k=K, min_span=MIN_SPAN, max_age=MAX_AGE, max_span=MAX_SPAN):
     """The forks in force on every bar, using only swings confirmed by then.
     Returns a list of (rising, falling); each is None or (direction, A, B, C) with bar numbers.
     A rising fork stays in force, even after a lower high starts a falling one, until a newer rising
@@ -92,7 +114,7 @@ def forks_by_bar(c, h, l, k=K, min_span=MIN_SPAN, max_age=MAX_AGE):
                 else:
                     piv.append(q)
                 if len(piv) >= 3:
-                    a, b, z = piv[-3:]
+                    a, b, z = piv[_start(piv, max_span)], piv[-2], piv[-1]
                     if z[1] - a[1] >= min_span and a[1] < b[1] < z[1]:
                         if z[0] == "L" and 0 < a[2] < z[2] < b[2]:
                             cur["up"] = ("up", a[1], b[1], z[1])
@@ -200,7 +222,7 @@ def _daily(px, cols, look=250, k=15):
         r = _clean(C[:, j], H[:, j], L[:, j])
         if r:
             f0, c, h, l = r
-            f = pick(forks_by_bar(c, h, l, k, 30, look)[-1], c, h, l)
+            f = pick(forks_by_bar(c, h, l, k, 30, look, look)[-1], c, h, l)
             if f:
                 out[t] = _geo(f, h, l, len(c))
                 state[t] = (f, line_state(f, c, h, l, k), c[-1], (c[-1] / c[-2] - 1) * 100, ds[f0 + f[1]], ds[f0 + f[3]])
