@@ -9,6 +9,7 @@ Writes, under docs/:
 import json
 from collections import defaultdict
 
+from .pitchfork import LINES as PF_LINES
 from .config import DOCS, market_nav
 from .profile_js import PROFILE_JS
 from .config import SFX, WEEK_END
@@ -62,6 +63,8 @@ def write(stocks, sectors, zones, hists, lvls, fund, dates, generated, live=None
         prof["pat"] = {tf: gx[tf][t] for tf in ("d", "w") if tf in gx and t in gx[tf]}
         ex = extra.get("ew") or {}
         prof["ew"] = {tf: ex[tf][t] for tf in ("d", "w") if tf in ex and t in ex[tf]}
+        fk = extra.get("pf") or {}
+        prof["pf"] = {tf: fk[tf][t] for tf in ("d", "w") if tf in fk and t in fk[tf]}
         sym_ = t[:-3] if t.endswith(SFX) else t
         if (extra.get("fu") or {}).get(sym_):
             prof["fu"] = extra["fu"][sym_]
@@ -92,7 +95,7 @@ def write(stocks, sectors, zones, hists, lvls, fund, dates, generated, live=None
     (DOCS / "search.json").write_text(dump({"gen": generated, "dates": dates, "s": index, **(live or {})}), encoding="utf-8")
     for k, v in shards.items():
         (DOCS / "p" / f"{k}.json").write_text(dump(v), encoding="utf-8")
-    (DOCS / "profile.js").write_text(PROFILE_JS.replace("__MKT__", json.dumps(market_nav())), encoding="utf-8")
+    (DOCS / "profile.js").write_text(PROFILE_JS.replace("__MKT__", json.dumps(market_nav())).replace("__PFLINES__", json.dumps(PF_LINES)), encoding="utf-8")
 
 
 LONG_EXTRA = {"d": 380, "w": 156}     # older bars kept for zooming out (about 2 years daily, 5 years weekly in total)

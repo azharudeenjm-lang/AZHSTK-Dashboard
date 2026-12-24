@@ -70,6 +70,7 @@ TEMPLATE = r"""
     <button role="tab" data-v="tte" aria-selected="false">Stage 2 start (early)</button>
     <button role="tab" data-v="ap" aria-selected="false">A-plus breakout</button>
     <button role="tab" data-v="smc" aria-selected="false">Weekly SMC</button>
+    <button role="tab" data-v="pf" aria-selected="false">Schiff Pitchfork</button>
     <button role="tab" data-v="cpr" aria-selected="false">CPR screener</button>
     <button role="tab" data-v="t3" aria-selected="false">3-touch trendline breakouts</button>
     <button role="tab" data-v="t3n" aria-selected="false">Near a 3-touch trendline</button>
@@ -115,6 +116,16 @@ TEMPLATE = r"""
     <label class="tog">Target <select id="smc_tg" class="sel"><option value="3">3R (3 × risk)</option><option value="2">2R (2 × risk)</option></select></label>
     <label class="tog">RS at change of character <select id="smc_rs" class="sel"><option value="80">80+</option><option value="70">70+</option><option value="">any</option></select></label>
     <label class="tog">Show trades <select id="smc_span" class="sel"><option value="91">last 3 months</option><option value="">all 2 years</option></select></label>
+  </div>
+  <div class="tools" id="pfbar" style="display:none">
+    <label class="tog pfl">Chart <select id="pf_tf" class="sel"><option value="w">Weekly</option><option value="d">Daily</option></select></label>
+    <label class="tog pfl">Stocks that <select id="pf_do" class="sel"><option value="at">are at support</option><option value="x">crossed above resistance</option></select></label>
+    <label class="tog pfl">Line <select id="pf_ln" class="sel"></select></label>
+    <label class="tog pfl" id="pf_in_l">Crossed <select id="pf_in" class="sel"><option value="0">on the latest bar</option><option value="1">in the last 2 bars</option><option value="4">in the last 5 bars</option><option value="9">in the last 10 bars</option></select></label>
+    <label class="tog pfl">Fork <select id="pf_dir" class="sel"><option value="">rising or falling</option><option value="up">rising</option><option value="dn">falling</option></select></label>
+    <label class="tog" id="pf_st_l">Setup <select id="pf_st" class="sel"><option value="med">Median reclaim</option><option value="bnc">Bounce off the lower line</option><option value="dnb">Falling-fork breakout</option></select></label>
+    <label class="tog">Show <select id="pf_view" class="sel"><option value="lines">Filter by line: support and resistance</option><option value="sig">Signals of the last 4 weeks</option><option value="now">Every stock with this kind of fork now</option><option value="log">Filtered trades, last 2 years</option></select></label>
+    <label class="tog" id="pf_f_l"><input type="checkbox" id="pf_f"> RS 80+ now</label>
   </div>
   <div class="tools" id="cprbar" style="display:none">
     <label class="tog">Show <select id="cp_view" class="sel"><option value="scr">Screener: setups now</option><option value="log">Trades of the last 2 years</option></select></label>
@@ -216,6 +227,7 @@ const SORTS = {
   t3: [["Default (newest first)", null, 1], ["Breakout date", r=>r.bd, -1], RS, ["Gain", r=>r.xd ? r.xg : r.gain, -1], ["Max gain since breakout", r=>r.mx, -1],
        ["Breakout week gain", r=>r.wk, -1], ["Touches", r=>r.touches, -1], ["Trendline length (weeks)", r=>r.span, -1], ["Strong first", r=>r.strong?1:0, -1], NAME],
   cpr: [["Default (entries first, then closest to the trigger)", null, 1], ["RS", r=>r.rs, -1], ["Distance to trigger", r=>r.dist, 1], ["CPR width (narrowest)", r=>r.cw, 1], ["Entry date", r=>r.ed, -1], ["Gain", r=>r.g, -1], ["Price", r=>r.price, -1], NAME],
+  pf: [["RS", r=>r.rs, -1], ["Newest signal", r=>r.ago, 1], ["Entry week (trades)", r=>r.ed, -1], ["Gain (trades)", r=>r.g, -1], ["Distance to the median line", r=>r.dm==null?null:Math.abs(r.dm), 1], NAME],
   smc: [["Entry week (newest)", r=>r.ed, -1], ["Gain", r=>r.g, -1], ["Max gain", r=>r.mx, -1], ["RS", r=>r.rs, -1], ["Still open first", r=>r.open?1:0, -1], NAME],
   ap: [["Breakout week (newest)", r=>r.ed, -1], RS, ["Gain", r=>r.g, -1], ["Max gain", r=>r.mx, -1], ["Volume ×", r=>r.a[14], -1], ["Still open first", r=>r.open?1:0, -1], NAME],
   log: [["Entry date", r=>r.ed, -1], ["Exit date", r=>r.xd, -1], ["Gain", r=>r.g, -1], ["Max gain", r=>r.mx, -1], ["Days / weeks held", r=>r.days, -1], ["Entry price", r=>r.ep, -1], NAME],
@@ -447,6 +459,79 @@ function drawSMC(t, hint){
       <td>₹${fmt(a[4])}${a[3]?`<small class="${a[5]>0?'ok':'bad'}" style="display:block">${dl(a[3])} · ${esc(a[7]||"")}</small>`:'<small class="mut" style="display:block">open</small>'}</td>
       <td>${pc(a[5])}<small class="mut" style="display:block">max ${a[6]>0?"+":""}${fmt(a[6],1)}%</small></td><td>₹${fmt(a[11])}</td><td>₹${fmt(a[12])}</td><td>${fmt(a[9],1)}%</td><td><b>${a[10]??"–"}</b></td></tr>`; }).join("") || '<tr><td colspan="9" class="mut">No trades with these settings in this period.</td></tr>'}</tbody>`;
 }
+// ---------- Schiff Pitchfork (pitchfork.json, loaded when the tab is opened) ----------
+let PF = null, pfLoading = false, pfN = 200;
+document.getElementById("pf_in").value = "1";
+["pf_st","pf_view","pf_tf","pf_do","pf_in","pf_dir"].forEach(id=>{ const el = document.getElementById(id), v = store.get("azh:"+id); if (v!==null) el.value = v;
+  el.onchange = () => { store.set("azh:"+id, el.value); pfN = 200; draw(); }; });
+document.getElementById("pf_f").onchange = () => { pfN = 200; draw(); };
+const PFT = {med:"median reclaim: weekly close moves above the median line of a rising fork", bnc:"bounce: the low comes within 3% of a rising fork's lower line and the week closes up, above the line", dnb:"breakout: weekly close moves above the upper line of a falling fork"};
+// now row: 0 sym, 1 name, 2 sector, 3 up/dn, 4 price, 5 upper, 6 median, 7 lower, 8 RS, 9 week %, 10 A week, 11 C week, 12-14 weeks since median / bounce / falling-fork breakout
+// log row: 0-8 as the other lists, 9 RS, 10 week %, 11 breadth, 12 stop
+function drawPF(t, hint){
+  const $ = id => document.getElementById(id);
+  if (!PF){
+    hint.textContent = "Loading the Schiff Pitchfork list…"; t.innerHTML = "";
+    if (!pfLoading){ pfLoading = true;
+      fetch("pitchfork.json", {cache:"no-cache"}).then(r=>r.ok?r.json():Promise.reject()).then(j=>{ PF = j; if (view==="pf") draw(); })
+        .catch(()=>{ hint.textContent = "The Schiff Pitchfork list appears after the next update."; }); }
+    return;
+  }
+  document.querySelectorAll("#pfbar .pfl").forEach(e=>e.style.display = $("pf_view").value === "lines" ? "" : "none");
+  $("pf_st_l").style.display = $("pf_view").value === "lines" ? "none" : "";
+  if ($("pf_view").value === "lines"){ drawPFL(t, hint); return; }
+  const st = $("pf_st").value, vw = $("pf_view").value, L = PF.logs[st] || [], R = PF.raw[st] || {}, col = {med:12, bnc:13, dnb:14}[st];
+  const sg = v => v==null ? "–" : (v>0?"+":"")+fmt(v,1)+"%";
+  $("pf_f_l").style.display = vw === "log" ? "none" : "";
+  hint.innerHTML = statBox({...estats(L), from: PF.since}, "With momentum filters") +
+    `<p class="sub" style="margin:0 0 8px"><b>A second opinion, not a buy rule.</b> Lines are built on a log scale, like TradingView's tool on a log chart. Setup shown: ${PFT[st]}. The box counts only signals with RS 80+, a week up 8% or more and market breadth above 60% (now ${PF.br ?? "–"}%). Without those filters: ${R.n ?? "–"} trades, ${R.win ?? "–"}% won, ${sg(R.avg)} per closed trade. Exit: first weekly close below the signal week's low or the 10-week average.</p>` + `<details style="margin:0 0 10px"><summary style="cursor:pointer"><b>7-year test on Indian (NSE) stocks</b> (Jan 2020 – Dec 2026)</summary><div class="tbl" style="margin:8px 0 0"><table style="font-size:.85rem"><thead><tr><th class="l">Rule</th><th>Trades</th><th>Won</th><th>Avg winner</th><th>Avg loser</th><th>Per trade</th><th>2020–23</th><th>2024–26</th></tr></thead><tbody>
+    ${[["Buy criteria rule (no pitchfork)","3,325",44,"+37.4","−11.4","+10.2","+14.6","+3.0"],["Median reclaim, with filters","1,255",46,"+41.4","−11.0","+13.3","+20.4","+2.8"],["Median reclaim, no filters","10,967",39,"+26.9","−7.8","+5.6","+9.8","+0.2"],["Bounce off lower line, with filters","886",41,"+40.2","−9.9","+10.6","+16.7","+1.8"],["Falling-fork breakout, with filters","229",44,"+44.7","−9.2","+14.3","+25.1","+3.5"]].map(r=>`<tr><td class="l">${r[0]}</td><td>${r[1]}</td><td>${r[2]}%</td>${r.slice(3).map(x=>`<td>${x}%</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <p class="sub" style="margin:6px 0 0">After 0.3% costs, open trades at the latest price, today's stock list (delisted companies are missing). The filters do the work: the same filters with no pitchfork made +9.0% per trade. The median reclaim's lead over the Buy criteria all came before 2024; since then they are level.</p></details>`;
+  const more = $("more"), moreBtn = total => { more.innerHTML = total > pfN ? `<button type="button" class="sel" style="cursor:pointer" id="pf_more">Show ${Math.min(300,total-pfN)} more (${total-pfN} hidden)</button>` : ""; if ($("pf_more")) $("pf_more").onclick = () => { pfN += 300; draw(); }; };
+  if (vw === "log"){
+    const rows = srt(L.map(a=>({sym:a[0], name:(PF.names[a[0]]||[])[0], sector:(PF.names[a[0]]||[])[1], a, ed:a[1], g:a[5], rs:a[9], ago:null, dm:null})));
+    moreBtn(rows.length);
+    t.innerHTML = `<thead><tr><th class="l">Stock</th><th>Entry week</th><th>Entry</th><th>Now / exit</th><th>Gain</th><th>First stop</th><th>Held</th><th>RS</th><th>Week</th><th>Breadth</th></tr></thead><tbody>${rows.slice(0,pfN).map(r=>{ const a = r.a; return `<tr>${nm(r)}<td>${dl(a[1])}</td><td>₹${fmt(a[2])}</td>
+      <td>₹${fmt(a[4])}${a[3]?`<small class="${a[5]>0?'ok':'bad'}" style="display:block">${dl(a[3])} · ${esc(a[7]||"")}</small>`:'<small class="mut" style="display:block">open</small>'}</td>
+      <td>${pc(a[5])}<small class="mut" style="display:block">max ${a[6]>0?"+":""}${fmt(a[6],1)}%</small></td><td>₹${fmt(a[12])}</td><td>${a[8]} wk</td><td><b>${a[9]}</b></td><td>${pc(a[10])}</td><td>${a[11]}%</td></tr>`; }).join("") || '<tr><td colspan="10" class="mut">No filtered trades in the last 2 years.</td></tr>'}</tbody>`;
+    return;
+  }
+  const rsOn = $("pf_f").checked, zone = a => a[4] > a[5] ? "above the upper line" : a[4] > a[6] ? "median to upper" : a[4] > a[7] ? "lower to median" : "below the lower line";
+  const rows = srt(PF.now.filter(a=>(a[3]==="dn") === (st==="dnb") && (vw==="now" || (a[col]!=null && a[col] <= 3)) && (!rsOn || a[8] >= 80)).map(a=>({sym:a[0], name:a[1], sector:a[2], a, rs:a[8], ago:a[col], dm:(a[4]/a[6]-1)*100, ed:null, g:null})));
+  moreBtn(rows.length);
+  t.innerHTML = `<thead><tr><th class="l">Stock</th><th>Fork</th><th>Signal</th><th>Price</th><th>This week</th><th>Upper</th><th>Median</th><th>Lower</th><th>Price is</th><th>RS</th></tr></thead><tbody>${rows.slice(0,pfN).map(r=>{ const a = r.a; return `<tr>${nm(r)}
+    <td>${a[3]==="up"?'<span class="ok">rising</span>':'<span class="bad">falling</span>'}<small class="mut" style="display:block">${dl(a[10])} to ${dl(a[11])}</small></td>
+    <td>${r.ago==null?'<span class="mut">–</span>':r.ago===0?`<span class="new${PF.forming?" form":""}">${PF.forming?"forming":"this week"}</span>`:`${r.ago} wk ago`}</td>
+    <td>₹${fmt(a[4])}</td><td>${pc(a[9])}</td><td>₹${fmt(a[5])}</td><td><b>₹${fmt(a[6])}</b><small class="mut" style="display:block">${sg(r.dm)} from it</small></td><td>₹${fmt(a[7])}</td><td>${zone(a)}</td><td><b>${a[8]??"–"}</b></td></tr>`; }).join("") || '<tr><td colspan="10" class="mut">No stocks match right now.</td></tr>'}</tbody>`;
+}
+// stocks by fork line. lv row: 0 sym, 1 up/dn, 2 price, 3 change %, 4 RS, 5 A date, 6 C date, 7 five line prices (top to bottom), 8 lines price sits on, 9 bars since each line was crossed
+function drawPFL(t, hint){
+  const $ = id => document.getElementById(id), LN = PF.lines, ids = LN.map(x=>x[0]), tf = $("pf_tf").value, act = $("pf_do").value, dir = $("pf_dir").value, inN = +$("pf_in").value, unit = tf==="w" ? "week" : "day";
+  // line choices depend on the question; "any" covers the three support or the three resistance lines
+  const MAIN = act==="at" ? ["md","s1","s2"] : ["md","r1","r2"], REST = act==="at" ? ["r1","r2"] : ["s1","s2"], nmOf = k => LN[ids.indexOf(k)][act==="at" ? 1 : 2], what = k => LN[ids.indexOf(k)][3];
+  const sel = $("pf_ln");
+  if (sel.dataset.act !== act){ sel.dataset.act = act;
+    sel.innerHTML = `<option value="any">Any (${MAIN.map(nmOf).map(esc).join(", ")})</option>` + MAIN.map(k=>`<option value="${k}">${esc(nmOf(k))} (${what(k)})</option>`).join("") + REST.map(k=>`<option value="${k}">${esc(nmOf(k))} (${what(k)}), ${act==="at"?"now acting as support":"won back"}</option>`).join("");
+    sel.value = store.get("azh:pf_ln_"+act) || "any"; if (!sel.value) sel.value = "any"; }
+  sel.onchange = () => { store.set("azh:pf_ln_"+act, sel.value); pfN = 200; draw(); };
+  $("pf_f_l").style.display = ""; $("pf_in_l").style.display = act==="x" ? "" : "none";
+  const want = sel.value==="any" ? MAIN : [sel.value], rsOn = $("pf_f").checked;
+  const hit = a => act==="at" ? want.filter(k=>a[8].includes(k)) : want.filter(k=>{ const g = a[9][ids.indexOf(k)]; return g!=null && g <= inN; });
+  const all = PF.lv[tf].map(a=>({a, hits:hit(a)})).filter(x=>x.hits.length && (!dir || x.a[1]===dir));
+  const rows = srt(all.filter(x=>!rsOn || x.a[4] >= 80).map(({a, hits})=>{ const ago = act==="x" ? Math.min(...hits.map(k=>a[9][ids.indexOf(k)])) : null;
+    return {sym:a[0], name:(PF.names[a[0]]||[])[0], sector:(PF.names[a[0]]||[])[1], a, hits, rs:a[4], ago, dm:(a[2]/a[7][2]-1)*100, ed:null, g:null}; }));
+  hint.innerHTML = `<p class="sub" style="margin:0 0 8px"><b>Line names, top to bottom:</b> ${LN.map(x=>`<b>${esc(x[1]===x[2] ? x[1] : x[2]+" / "+x[1])}</b> ${x[3]}`).join(" · ")}. The median is Resistance while price is below it and Support once price is above it.</p>
+    <p class="sub" style="margin:0 0 8px"><b>${rows.length}</b> of ${PF.lv[tf].length} liquid stocks with a ${tf==="w"?"weekly":"daily"} fork match${rsOn && all.length > rows.length ? ` (${all.length} without the RS 80+ box)` : ""}. ${act==="at" ? `<b>At support</b> = price is 0 to ${PF.near}% above the line and also closed above it the ${unit} before.` : `<b>Crossed</b> = a close moved from below to above the line, and price is still above it.`} ${tf==="w" && PF.forming ? "This week is still in progress, so it can change by Friday's close." : tf==="d" ? "Today counts with its latest price until the market closes." : ""}</p>
+    <details style="margin:0 0 10px"><summary style="cursor:pointer"><b>How these did on Indian (NSE) stocks</b> (weekly, Jan 2020 – Dec 2026)</summary><div class="tbl" style="margin:8px 0 0"><table style="font-size:.85rem"><thead><tr><th class="l">Bought when the week closed</th><th>Trades</th><th>Won</th><th>Per trade</th><th>2024–26</th><th>With RS 80+, week +8%, breadth 60%+</th><th>2024–26</th></tr></thead><tbody>
+    ${[["at Support (median)","15,421",34,"+1.5","0.0","",""],["at S1","19,750",35,"+1.5","−0.2","",""],["at S2","21,821",37,"+0.8","−0.4","",""],["above Resistance (median)","18,591",35,"+4.2","+0.5","+13.5","+2.9"],["above R1","17,053",36,"+4.3","+0.7","+11.3","+3.0"],["above R2","13,277",38,"+4.9","+0.9","+11.1","+2.9"],["Buy criteria rule","3,325",44,"+10.2","+3.0","",""]].map(r=>`<tr><td class="l">${r[0]}</td><td>${r[1]}</td><td>${r[2]}%</td>${r.slice(3).map(x=>`<td>${x?x+"%":"–"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <p class="sub" style="margin:6px 0 0">After 0.3% costs, using the Buy criteria's exits, today's stock list. Sitting at a support line was not an edge by itself; use it as a watchlist. The daily version has not been tested.</p></details>`;
+  const more = $("more"); more.innerHTML = rows.length > pfN ? `<button type="button" class="sel" style="cursor:pointer" id="pf_more">Show ${Math.min(300,rows.length-pfN)} more (${rows.length-pfN} hidden)</button>` : ""; if ($("pf_more")) $("pf_more").onclick = () => { pfN += 300; draw(); };
+  const HL = 'style="background:color-mix(in srgb, var(--up) 16%, transparent)"';
+  t.innerHTML = `<thead><tr><th class="l">Stock</th><th>${act==="at"?"At":"Crossed"}</th><th>Price</th><th>This ${unit}</th>${LN.map(x=>`<th title="${x[3]}">${esc(x[1]===x[2] ? x[1] : "Median")}</th>`).join("")}<th>Fork</th><th>RS</th></tr></thead><tbody>${rows.slice(0,pfN).map(r=>{ const a = r.a;
+    return `<tr>${nm(r)}<td>${r.hits.map(k=>`<b>${esc(nmOf(k))}</b><small class="mut" style="display:block">${act==="at" ? fmt((a[2]/a[7][ids.indexOf(k)]-1)*100,1)+"% above" : (g=>g===0 ? (tf==="w"&&PF.forming?"forming":"this "+unit) : g+" "+unit+(g>1?"s":"")+" ago")(a[9][ids.indexOf(k)])}</small>`).join("")}</td>
+      <td>₹${fmt(a[2])}</td><td>${pc(a[3])}</td>${a[7].map((v,k)=>`<td ${r.hits.includes(ids[k])?HL:""}>₹${fmt(v)}${LN[k][1]!==LN[k][2]?`<small class="mut" style="display:block">${esc(a[2]>v?LN[k][1]:LN[k][2])}</small>`:""}</td>`).join("")}
+      <td>${a[1]==="up"?'<span class="ok">rising</span>':'<span class="bad">falling</span>'}<small class="mut" style="display:block">${dl(a[5])} to ${dl(a[6])}</small></td><td><b>${a[4]??"–"}</b></td></tr>`; }).join("") || `<tr><td colspan="11" class="mut">No stocks match right now.${rsOn?" Untick RS 80+ to widen the search.":""}</td></tr>`}</tbody>`;
+}
 // ---------- all past trades (loaded only when the tab is opened) ----------
 let LOG = null, logN = 300;
 const lg = id => document.getElementById(id);
@@ -509,13 +594,15 @@ function draw(){
   lg("ttebar").style.display = view === "tte" ? "" : "none";
   lg("apbar").style.display = view === "ap" ? "" : "none";
   lg("smcbar").style.display = view === "smc" ? "" : "none";
+  lg("pfbar").style.display = view === "pf" ? "" : "none";
   lg("t3bar").style.display = view === "t3" ? "" : "none";
   lg("cprbar").style.display = view === "cpr" ? "" : "none";
-  hint.style.maxWidth = (view === "ap" || view === "tte" || view === "smc" || view === "cpr") ? "none" : "";
-  document.querySelectorAll("#clean,#qab,#risk").forEach(e=>e.closest("label").style.display = view==="log" || view==="cpr" || ((view==="tte" || view==="ap" || view==="smc") && e.id!=="risk") ? "none" : "");
+  hint.style.maxWidth = (view === "ap" || view === "tte" || view === "smc" || view === "pf" || view === "cpr") ? "none" : "";
+  document.querySelectorAll("#clean,#qab,#risk").forEach(e=>e.closest("label").style.display = view==="log" || view==="cpr" || view==="pf" || ((view==="tte" || view==="ap" || view==="smc") && e.id!=="risk") ? "none" : "");
   if (view==="log"){ drawLog(t, hint); return; }
   if (view==="ap"){ drawAP(t, hint); return; }
   if (view==="smc"){ drawSMC(t, hint); return; }
+  if (view==="pf"){ drawPF(t, hint); return; }
   if (view==="cpr"){ drawCPR(t, hint); return; }
   if (view==="open"){
     const rows = srt(curOpen().filter(keep));

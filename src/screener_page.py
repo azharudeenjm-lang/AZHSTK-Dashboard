@@ -22,6 +22,8 @@ PRESETS = [
     {"name": "Tight base near 52-week highs", "mode": "all", "conds": [{"tf": "d", "id": "tight10", "n": 1}, {"tf": "d", "id": "near52", "n": 1}, {"tf": "d", "id": "up200", "n": 1}], "f": {}},
     {"name": "Weekly SuperTrend turned bullish", "mode": "all", "conds": [{"tf": "w", "id": "st_flip", "n": 3}, {"tf": "w", "id": "macd_ab0", "n": 1}], "f": {}},
     {"name": "Weekly cloud breakout", "mode": "all", "conds": [{"tf": "w", "id": "cloud_x", "n": 3}], "f": {"rs": 50}},
+    {"name": "Pitchfork: at Support, S1 or S2 of a rising fork (weekly)", "mode": "all", "conds": [{"tf": "w", "id": "pf_at", "n": 1}, {"tf": "w", "id": "pf_rise", "n": 1}], "f": {}},
+    {"name": "Pitchfork: crossed above Resistance, R1 or R2 (weekly, last 3 weeks)", "mode": "all", "conds": [{"tf": "w", "id": "pf_x", "n": 3}], "f": {}},
     {"name": "Bullish candle at support", "mode": "all", "conds": [{"tf": "d", "id": "lv_sup", "n": 1}, {"tf": "d", "id": "engulf", "n": 3}], "f": {}},
     {"name": "Trending, not choppy: Choppiness(14) below 38.2 and ADX above 25", "mode": "all", "conds": [{"tf": "d", "id": "p_chop", "n": 1, "p": {"per": 14, "op": "lt", "x": 38.2}}, {"tf": "d", "id": "p_adx", "n": 1, "p": {"op": "gt", "x": 25}}], "f": {}},
     {"name": "Coiling: weekly Choppiness(14) above 61.8 within 10% of highs", "mode": "all", "conds": [{"tf": "w", "id": "p_chop", "n": 1, "p": {"per": 14, "op": "gt", "x": 61.8}}, {"tf": "w", "id": "p_hi52", "n": 1, "p": {"x": 10}}], "f": {}},

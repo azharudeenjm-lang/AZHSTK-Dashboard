@@ -606,7 +606,7 @@ function render(){
       <small>support ${lv.sup?`₹${fmt(lv.sup.p,2)} (−${fmt(lv.sup.d)}%)`:"–"}</small><small>resistance ${lv.res?`₹${fmt(lv.res.p,2)} (+${fmt(lv.res.d)}%)`:"–"}</small></div>
   </div>
 
-  <div class="pf-sec"><h3>Price chart (${tf==="w"?"weekly":"daily"} candles)</h3>${chart(z, lv, dates, tf, (p.fib||{})[tf], {pat: (p.pat||{})[tf], ew: (p.ew||{})[tf], sym: s, snap: snapInfo(p, s, tf)})}
+  <div class="pf-sec"><h3>Price chart (${tf==="w"?"weekly":"daily"} candles)</h3>${chart(z, lv, dates, tf, (p.fib||{})[tf], {pat: (p.pat||{})[tf], ew: (p.ew||{})[tf], pf: (p.pf||{})[tf], sym: s, snap: snapInfo(p, s, tf)})}
     <div class="pf-key">${["Bullish","Strong momentum","Extended","Divergence zone","Bearish","Oversold","Accumulation","Neutral"].map(k=>`<span><i style="--c:var(${ZC[k]})"></i>${k}</span>`).join("")}</div></div>
 
   ${fibBlock((p.fib||{})[tf], tf, p.px)}
@@ -646,7 +646,7 @@ function render(){
 
 /* ---------- candlestick chart with line studies ---------- */
 const CH_KEY = "azh:chart";
-const chOpts = () => { try { return {zones:true, sr:true, tl:true, fib:true, ma:false, pat:true, ew:true, ...JSON.parse(localStorage.getItem(CH_KEY)||"{}")}; } catch(e){ return {zones:true,sr:true,tl:true,fib:true,ma:false,pat:true,ew:true}; } };
+const chOpts = () => { try { return {zones:true, sr:true, tl:true, fib:true, ma:false, pat:true, ew:true, pf:true, ...JSON.parse(localStorage.getItem(CH_KEY)||"{}")}; } catch(e){ return {zones:true,sr:true,tl:true,fib:true,ma:false,pat:true,ew:true,pf:true}; } };
 function chart(z, lv, dates, tf, fb, opt){
   opt = opt || {};
   const host = opt.width || ((dlg && dlg.open && dlg.clientWidth) || 900);
@@ -721,6 +721,22 @@ function chart(z, lv, dates, tf, fb, opt){
     const a = pg.lines[0], ia = Math.max(0, (n-1)-a[0]);
     g += `<text x="${X(ia)+2}" y="${P.t+12+pi*13}" font-size="11" font-weight="700" fill="${col}">${esc(pg.name)}</text>`;
   });
+  // Schiff Pitchfork, built in log prices as on a TradingView log chart (so the lines bend slightly on this linear one)
+  const pk = opt.pf, pkv = off => Math.exp(pk.v + off), last0 = c[n-1];
+  // the five lines by name; the median is Support while price is above it, Resistance while below
+  const pkl = pk && pk.p ? __PFLINES__.map((x,k)=>{ const off = [pk.u, pk.u/2, 0, pk.l/2, pk.l][k]; return {nm: last0 > pkv(off) ? x[1] : x[2], off, v: pkv(off)}; }) : [];
+  if (T.pf && pk && pk.p){ const col = "#2F62C8", mid = "#C2453B", inn = "#13857A", xe = n-1+3, pi = pk.p.map(q=>(n-1)-q[0]), [ia, ib, ic] = pi;
+    const upB = pk.d==="up", name = `${upB?"Rising":"Falling"} Schiff Pitchfork`, y = (i, off) => Y(Math.exp(pk.v + pk.m*(i-(n-1)) + off)).toFixed(1);
+    const ln = (i0, off, c_, w, tip) => { let d = ""; const a0 = Math.max(0, i0); if (a0 >= xe) return "";
+      for (let k=0;k<=24;k++){ const i = a0 + (xe-a0)*k/24; d += `${k?"L":"M"}${X(i).toFixed(1)},${y(i, off)}`; }
+      return `<path d="${d}" fill="none" stroke="${c_}" stroke-width="${w}"><title>${name}: ${tip} ₹${fmt(pkv(off),2)} now</title></path>`; };
+    const iu = upB?ib:ic, il = upB?ic:ib, half = (off, i) => (i + (ib+ic)/2)/2;      // the 0.5 lines start on the B-C line
+    const leg = (a, b) => `<line x1="${X(pi[a]).toFixed(1)}" y1="${Y(pk.p[a][1]).toFixed(1)}" x2="${X(pi[b]).toFixed(1)}" y2="${Y(pk.p[b][1]).toFixed(1)}" stroke="${mid}" stroke-width="1" stroke-dasharray="3 3"/>`;
+    g += `<clipPath id="${id}-pf"><rect x="${P.l}" y="${P.t}" width="${W-P.l-P.r}" height="${H-P.t-P.b}"/></clipPath><g clip-path="url(#${id}-pf)">`
+      + ln(ia, 0, mid, 1.8, "median") + ln(iu, pk.u, col, 1.6, "upper line") + ln(il, pk.l, col, 1.6, "lower line")
+      + ln(half(pk.u, iu), pk.u/2, inn, 1, "upper 0.5 line") + ln(half(pk.l, il), pk.l/2, inn, 1, "lower 0.5 line") + leg(0,1) + leg(1,2)
+      + pk.p.map(([ag,v],k)=>`<text x="${X(pi[k]).toFixed(1)}" y="${(Y(v) + ((k%2===1)===upB ? -5 : 13)).toFixed(1)}" font-size="11" font-weight="700" text-anchor="middle" fill="${mid}">${"ABC"[k]}</text>`).join("")
+      + pkl.map((x,k)=>`<text x="${W-P.r-3}" y="${(Y(x.v)-4).toFixed(1)}" font-size="10.5" font-weight="700" text-anchor="end" fill="${[col,inn,mid,inn,col][k]}" stroke="var(--panel,#fff)" stroke-width="3" paint-order="stroke">${esc(x.nm)}</text>`).join("") + "</g>"; }
   // Elliott wave count (automatic): labelled swing points, target and invalidation levels
   const ew = opt.ew;
   if (T.ew && ew && ew.pts){ const col = ew.d==="up" ? "#1F6FB2" : "#B5338A"; let d="";
@@ -744,8 +760,9 @@ function chart(z, lv, dates, tf, fb, opt){
   if (dates.length){ [0, Math.floor((n-1)/2), n-1].forEach((i,k)=>{ g += `<text x="${X(i)}" y="${H-7}" font-size="11" fill="var(--muted)" text-anchor="${["start","middle","end"][k]}">${dl(dates[i])}</text>`; }); }
   g += `<line class="cx" x1="0" x2="0" y1="${P.t}" y2="${H-P.b}" stroke="var(--muted)" stroke-dasharray="3 3" visibility="hidden"/>`;
   const btn = (k, label) => `<button type="button" class="pf-btn ${T[k]?'on':''}" data-ct="${k}" aria-pressed="${!!T[k]}" style="padding:3px 9px;font-size:.76rem">${label}</button>`;
-  const html = `<div class="pf-act" style="margin:0 0 6px">${btn("zones","Zones")}${btn("sr","Support / resistance")}${btn("tl","Trendlines")}${btn("fib","Fibonacci")}${btn("pat","Pattern")}${btn("ew","Elliott")}${btn("ma","MA 20 / 50")}<span style="position:relative;margin-left:auto"><button type="button" class="pf-btn" data-snap aria-haspopup="menu" aria-expanded="false" title="Chart snapshot" style="padding:3px 10px;font-size:.9rem">📷</button><div class="pf-snapm" role="menu" hidden></div></span></div>
+  const html = `<div class="pf-act" style="margin:0 0 6px">${btn("zones","Zones")}${btn("sr","Support / resistance")}${btn("tl","Trendlines")}${btn("fib","Fibonacci")}${btn("pat","Pattern")}${btn("ew","Elliott")}${btn("pf","Pitchfork")}${btn("ma","MA 20 / 50")}<span style="position:relative;margin-left:auto"><button type="button" class="pf-btn" data-snap aria-haspopup="menu" aria-expanded="false" title="Chart snapshot" style="padding:3px 10px;font-size:.9rem">📷</button><div class="pf-snapm" role="menu" hidden></div></span></div>
     ${T.ew && ew && ew.s ? `<div style="font-size:.8rem;margin:0 0 4px"><b style="color:${ew.d==="up"?"#1F6FB2":"#B5338A"}">Elliott (auto count):</b> ${esc(ew.s)}${ew.tg?` · target ₹${fmt(ew.tg,2)}`:""}${ew.iv?` · count is wrong ${ew.ivs||(ew.d==="up"?"below":"above")} ₹${fmt(ew.iv,2)}`:""}</div>` : ""}
+    ${T.pf && pk && pk.p ? `<div style="font-size:.8rem;margin:0 0 4px"><b style="color:#2F62C8">Schiff Pitchfork (${pk.d==="up"?"rising":"falling"}, log scale):</b> ${pkl.map(x=>`${esc(x.nm)} ₹${fmt(x.v,2)}`).join(" · ")}</div>` : ""}
     <div class="pf-act" style="margin:0 0 6px" role="group" aria-label="Zoom">${ZO.map(([lab,b])=>`<button type="button" class="pf-btn ${want===b?'on':''}" data-cz="${b}" aria-pressed="${want===b}" style="padding:3px 9px;font-size:.76rem">${lab}</button>`).join("")}</div>
     <div class="pf-mut" id="${id}-r" style="font-size:.78rem;min-height:1.2em">${loading ? "Loading older prices… " : ""}${n} ${tf==="w"?"weeks":"sessions"} shown${step < 2.2 ? " (closing-price line; zoom in for candles)" : ""}. Tap or hover for prices.</div>
     <svg id="${id}" class="pf-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Candlestick chart with support, resistance, trendlines and Fibonacci levels" style="touch-action:pan-y">${g}</svg>`;

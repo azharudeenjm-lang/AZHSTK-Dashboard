@@ -16,6 +16,7 @@ from . import buy as _buy
 from . import trend3 as _t3
 from . import template as _tt
 from . import cpr as _cpr
+from . import pitchfork as _pf
 from .themes_list import META as _TH_META
 from .config import TZ, WEEK_END
 
@@ -107,6 +108,7 @@ META += [(i, "News triggers", l, k) for i, l, k in _news.META]
 META += [(i, "Ownership and alerts", l, k) for i, l, k in _own.META]
 META += [(i, "Buy criteria (weekly)", l, k) for i, l, k in _buy.META]
 META += [(i, "Trend lines", l, k) for i, l, k in _t3.META]
+META += [(i, "Schiff Pitchfork", l, k) for i, l, k in _pf.META]
 META += [(i, "Trend Template (Minervini)", l, k) for i, l, k in _tt.META]
 META += [(i, "CPR + Camarilla", l, k) for i, l, k in _cpr.META]
 META += [("hl_ok", "Halal", "Halal: in the NIFTY500 Shariah index", "s"),
