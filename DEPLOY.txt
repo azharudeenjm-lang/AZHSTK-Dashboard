@@ -1,12 +1,10 @@
-AZHSTK update: Schiff Pitchfork with named lines (v3, replaces the earlier pitchfork zips)
-===============================
-Upload to the repository (Add file > Upload files), keeping the folder:
+AZHSTK update: Schiff Pitchfork, better point A (v4)
+====================================================
+Your repository already has v3, so only these files change:
 
-Repo root:    run.py, DEPLOY.txt
-src/ folder:  pitchfork.py (new), buy_page.py, levels_page.py, profile_js.py, profiles.py, pwa.py, screener_page.py, signals.py
+Repo root:    DEPLOY.txt
+src/ folder:  pitchfork.py, buy_page.py
 
-The workflow file does not change, and no extra box needs a tick: the next normal
-India or US run (including the 15-minute refresh) fills in the new tab.
+The workflow file does not change and no box needs a tick: the next normal run redraws the forks.
 
-The TradingView indicator (AZHSTK_SR_Trendlines_v3.pine) is separate: paste it into the
-Pine Editor over the old version and save.
+TradingView: paste AZHSTK_SR_Trendlines_v4.pine into the Pine Editor over the old version and save.
