@@ -67,7 +67,7 @@ PAGES_PREFIX = MKT["subdir"] + "/" if MKT["subdir"] else ""                # whe
 
 # Markets shown in the India | US switch on every page. Add "ksa" here once it has its own run.
 LIVE_MARKETS = ["in", "us"]
-NSE_ONLY_PAGES = ["themes.html", "tam.html"]      # tabs that exist only where nse_features is on
+NSE_ONLY_PAGES = ["themes.html", "tam.html", "multibagger.html"]      # tabs that exist only where nse_features is on
 
 
 def market_nav():

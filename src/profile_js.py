@@ -879,7 +879,7 @@ mountRegime();
   // one navigation bar for every page: all sections as blocks, in a fixed order, plus refresh controls
   const nav = document.querySelector("header nav"); if (!nav) return;
   const PAGES = [["index.html","Sector rotation"],["zones.html","Zones"],["themes.html","Themes"],["levels.html","Levels"],["setups.html","Setups"],
-    ["screener.html","Screener"],["buy.html","Buy criteria"],["forward.html","Forward test"],["tam.html","TAM screener"],["watchlist.html","My list"],["backtest.html","Backtest"]];
+    ["screener.html","Screener"],["buy.html","Buy criteria"],["forward.html","Forward test"],["tam.html","TAM screener"],["multibagger.html","Early multibaggers"],["watchlist.html","My list"],["backtest.html","Backtest"]];
   const here = (location.pathname.split("/").pop() || "index.html").toLowerCase();
   // market switch: India pages sit at the site root, every other market in its own folder (us/, later ksa/)
   const MK = __MKT__;
