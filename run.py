@@ -356,6 +356,16 @@ def main():
         print(f"  TAM screener: {len(tp['rows'])} names, {len(tp['strict'])} strict, action: {(tp['action'] or {}).get('sym', 'cash')}")
     except Exception as e:
         print(f"  ! TAM screener skipped: {str(e)[:150]}")
+    # Early multibaggers: margins turning up + what the company says is changing
+    try:
+        if not INDIA:
+            raise RuntimeError("India only (uses NSE company filings)")
+        from src import multibagger, multibagger_page
+        mb_ = multibagger.build(px, stocks, fu, intraday=a.intraday, demo=a.demo)
+        multibagger_page.render(clean(mb_))
+        print(f"  early multibaggers: {sum(1 for r in mb_['rows'] if r['ok'])} stocks pass, {len(mb_['feed'])} business changes listed")
+    except Exception as e:
+        print(f"  ! early multibaggers skipped: {str(e)[:150]}")
     # Themes tab: structural themes, their baskets, rotation and news history
     th_chips = {}
     try:

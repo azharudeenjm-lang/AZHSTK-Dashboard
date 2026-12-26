@@ -1,10 +1,20 @@
-AZHSTK update: Schiff Pitchfork, better point A (v4)
-====================================================
-Your repository already has v3, so only these files change:
+AZHSTK update: Early multibaggers tab
+=====================================
+Your repository already has pitchfork v4, so only these files change.
+Unzip, then upload with GitHub's "Add file > Upload files". Drag the files and both
+folders in together, so GitHub keeps the folders.
 
-Repo root:    DEPLOY.txt
-src/ folder:  pitchfork.py, buy_page.py
+Repo root:     run.py, requirements.txt, DEPLOY.txt
+src/ folder:   multibagger.py (new), multibagger_page.py (new), config.py, profile_js.py
+data/ folder:  multibagger_seed.json.gz, multibagger_text_seed.json.gz, multibagger_notes.json (all new)
 
-The workflow file does not change and no box needs a tick: the next normal run redraws the forks.
+The workflow file does not change. After uploading: Actions > Update dashboard > Run workflow,
+Market = India, leave every box unticked. It should take 30 to 35 minutes. The new tab sits after TAM screener.
 
-TradingView: paste AZHSTK_SR_Trendlines_v4.pine into the Pine Editor over the old version and save.
+To check that it refreshes by itself, open the run's log and look for these lines:
+  results: ... of ... stocks refreshed from Yahoo      (margins, sales, profit)
+  NSE filings for early multibaggers: ... read         (what is changing)
+If Yahoo refuses GitHub's server, the page keeps the figures in the starter file and warns
+once they are more than 7 days old.
+
+Your own notes: edit data/multibagger_notes.json.
