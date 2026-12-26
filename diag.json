@@ -1,0 +1,13 @@
+{
+ "/api/corporate-announcements": {
+  "ok": 1,
+  "fail": 0,
+  "codes": [],
+  "sample": "[{\"an_dt\":\"26-Dec-2026 17:04:22\",\"attFilePath\":null,\"attFileSize\":\"3.45 MB\",\"attchmntFile\":\"https://nsearchives.nseindia.in/corporate/PRECWIRE_26122026170412_Lettertradingwindow.pdf\",\"attchmntText\":\"Precision Wires India Limited has informed the Exchange regarding the Trading Window closure pursuant to SEBI (Prohibition of Insider Trading) Regulations, 2015\",\"bflag\":null,\"csvName\":null,\"desc\":\"Trading Window\",\"difference\":\"00:00:01\",\"dt\":\"26122026170422\",\"exchdisstime\":\"26-Dec-2026 17:04:23\",\"fileSize\":\"3.45 MB\",\"hasXbrl\":true,\"nasUploadFlag\":null,\"objUploadFlag\":null,\"old_new\":null,\"orgid\":null,\"seq_id\":\"106898911\",\"smIndustry\":\"Metals\",\"sm_isin\":\"INE372C01011\",\"sm_name\":\"Precision Wires India Limited\",\"sort_date\":\"2026-12-26 17:04:22\",\"symbol\":\"PRECWIRE\",\"voiceSummary\":\"Precision Wires India Limited has closed the trading window for dealing in its shares effective Friday, 1st January, 2027. This closure applies to Directors, Auditors, and Designated Persons, including their immediate relatives, in compliance with SEBI Prohibition of Insider Trading Regulations, 2015. The trading window will reopen 48 hours after the announcement of Un-Audited Financial Results for the Quarter and Nine months ended 31st December, 2026. The Company Secretary and Compliance Officer, Deepika Pandey, issued this intimation to BSE Limited and National Stock Exchange of India Limited on 26th December, 2026.\",\"voiceUrl\":\"https://nsearchives.nseindia.in/ann_voice/PRECWIRE_26122026170412_Lettertradin"
+ },
+ "_run": {
+  "at": "2026-12-26 17:11 IST",
+  "mode": "intraday",
+  "seconds": 569
+ }
+}
