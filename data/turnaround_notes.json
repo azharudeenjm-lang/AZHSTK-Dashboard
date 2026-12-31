@@ -1,0 +1,74 @@
+{
+ "date": "2026-12-29",
+ "leave_out": {
+  "VISACHROME": "the new owner is a company of the same group",
+  "PVRINOX": "a merger, not a rescue",
+  "JAIPURKURT": "the same founders are still in charge",
+  "SUPREMEINF": "the new owner looks like the old owners' own group",
+  "SGMART": "the same family",
+  "ORISSAMINE": "the government moved it between its own companies",
+  "EXPLEOSOL": "its parent was reorganised",
+  "KWIL": "split off from its parent",
+  "ADANIENT": "the same group",
+  "SHANKARA": "the price fell because its main business was split off"
+ },
+ "stocks": {
+  "UNICHEMLAB": {
+   "t": "Ipca Laboratories, a larger drug maker, bought control from the Mody family in 2023. Operating profit went from a loss to about ₹237 crore in the last four quarters. Last year's net profit includes large one-time gains, so use operating profit to judge it.",
+   "r": "Debt is higher than before the deal, and the gain has slowed: ₹265 crore in 2024-25, ₹189 crore in 2025-26.",
+   "d": "2026-12-29"
+  },
+  "INDIACEM": {
+   "t": "UltraTech, the largest cement maker, took over in 2024. Operating profit went from a ₹339 crore loss in 2024-25 to a ₹396 crore gain in 2025-26, and debt fell by about ₹1,000 crore.",
+   "r": "The share price already expects more: value plus debt is over 17 times yearly operating profit. Debt rose again in the last six months.",
+   "shares": 30.99,
+   "d": "2026-12-29"
+  },
+  "NACLIND": {
+   "t": "Coromandel International took over in 2025. It belongs to the Murugappa group, the same group that rescued CG Power. Debt has halved.",
+   "r": "The repair is not steady yet: sales fell and the September 2026 quarter made a small loss.",
+   "d": "2026-12-29"
+  },
+  "NAVKARCORP": {
+   "t": "JSW Infrastructure took over this container and rail freight company in 2024. Operating profit nearly doubled from the year before the deal, and debt is small for its size.",
+   "r": "Debt rose from ₹177 crore to ₹313 crore in six months, and most of its profit gain came in one year.",
+   "d": "2026-12-29"
+  },
+  "SUMEETINDS": {
+   "t": "A polyester yarn maker rescued through the insolvency court. New owners put in money, most of the debt was cleared and it makes an operating profit again.",
+   "r": "Yarn is a low-margin business, the new owners are not well known, and few shares trade each day.",
+   "d": "2026-12-29"
+  },
+  "WINDMACHIN": {
+   "t": "Plutus Investments took control in 2024. Profit rose for a year, then slipped back.",
+   "r": "The September 2026 quarter was a loss, while the share price has already more than doubled.",
+   "d": "2026-12-29"
+  },
+  "RBA": {
+   "t": "Restaurant Brands Asia runs Burger King in India. Lenexis Foodworks agreed to take control in January 2026 and is putting in new money.",
+   "r": "The company still makes a net loss, and no full year under the new owner has been reported.",
+   "d": "2026-12-29"
+  },
+  "VIPIND": {
+   "t": "The luggage maker's founding family sold control to a group led by Multiples, a private equity firm, in 2025.",
+   "r": "Losses have grown since the deal. Wait for the first full year of operating profit.",
+   "d": "2026-12-29"
+  },
+  "DIACABS": {
+   "t": "The GSEC group took over through the insolvency court. Profit has recovered strongly.",
+   "r": "Debt is still about six times yearly operating profit, and the share price has already risen many times.",
+   "d": "2026-12-29"
+  },
+  "EMBDL": {
+   "t": "The Embassy group took control of the former Indiabulls Real Estate.",
+   "r": "It is still losing money and debt is above ₹6,000 crore.",
+   "d": "2026-12-29"
+  },
+  "SAMMAANCAP": {
+   "t": "Abu Dhabi's IHC is taking control of the former Indiabulls Housing Finance.",
+   "r": "This is a lender. Its real risk is bad loans, which this page does not measure.",
+   "lender": true,
+   "d": "2026-12-29"
+  }
+ }
+}
