@@ -219,7 +219,8 @@ def main():
     for tf, rows_ in own_ev.items():
         for t, r in rows_.items():
             sg[tf].setdefault(t, {}).update(r)
-    # fundamentals: NSE quarterly results (a few hundred stocks per evening run) + Yahoo when available
+    # fundamentals: quarterly and yearly results for every stock (India), Yahoo company info (US)
+    results = None
     if a.demo:
         import random
         rnd = random.Random(5)
@@ -228,23 +229,22 @@ def main():
                              "res_end": "2026-06-30"} for s_ in stocks}
     elif not INDIA:
         nse_f = {}                         # US: Yahoo fundamentals only
-    elif a.intraday:
-        nse_f = fundm.load_nse()
-        if not nse_f:                      # first run ever: start the results cache with the most traded stocks
-            try:
-                nse_f = fundm.refresh_nse([s_["sym"] for s_ in stocks if s_["liquid"]], budget=150)
-            except Exception as e:
-                print(f"  ! NSE results skipped: {str(e)[:100]}")
-    else:
-        today_ = datetime.now().strftime("%Y-%m-%d")
-        just = [k for k, d in (earn or {}).items() if d and d <= today_ and d >= (datetime.now() - timedelta(days=4)).strftime("%Y-%m-%d")]
-        order = [s_["sym"] for s_ in stocks if s_["liquid"]] + [s_["sym"] for s_ in stocks if not s_["liquid"]]
+    else:                                  # same results as the Early multibaggers tab (NSE's own feed stopped at Dec 2024)
+        nse_f = {}
         try:
-            nse_f = fundm.refresh_nse(order, priority=just)
+            from src import multibagger
+            results = multibagger.refresh_results([s_["sym"] for s_ in stocks], 72 if a.intraday else 20)
+            nse_f = fundm.from_results(results, stocks, own_facts)
+            print(f"  fundamentals: current results for {len(nse_f)} of {len(stocks)} stocks")
         except Exception as e:
-            print(f"  ! NSE results skipped: {str(e)[:100]}")
-            nse_f = fundm.load_nse()
+            print(f"  ! results skipped: {str(e)[:100]}")
     fu = fundm.combine(stocks, fund, nse_f, own_facts)
+    if INDIA and not a.demo:               # the Fundamentals view on the first page and the small box in the pop-up
+        for s_ in stocks:
+            f_ = fu.get(s_["sym"]) or {}
+            row_ = {k: f_.get(v) for k, v in (("pe", "pe"), ("pb", "pb"), ("roe", "roe"), ("de", "de"), ("mcap_cr", "mc"), ("margin", "npm"), ("rev_g", "sg"), ("eps_g", "pg"))}
+            fmap[s_["sym"]] = {**(fmap.get(s_["sym"]) or {}), **row_}
+            s_.update(row_)
     hl = {}
     try:            # halal check for the stock pop-up (NIFTY500 Shariah index + business screen)
         if not INDIA:
@@ -361,11 +361,21 @@ def main():
         if not INDIA:
             raise RuntimeError("India only (uses NSE company filings)")
         from src import multibagger, multibagger_page
-        mb_ = multibagger.build(px, stocks, fu, intraday=a.intraday, demo=a.demo)
+        mb_ = multibagger.build(px, stocks, fu, intraday=a.intraday, demo=a.demo, results=results)
         multibagger_page.render(clean(mb_))
         print(f"  early multibaggers: {sum(1 for r in mb_['rows'] if r['ok'])} stocks pass, {len(mb_['feed'])} business changes listed")
     except Exception as e:
         print(f"  ! early multibaggers skipped: {str(e)[:150]}")
+    # Turnarounds: companies in trouble that got a new owner, and whether the repair shows in the results
+    try:
+        if not INDIA:
+            raise RuntimeError("India only (uses NSE shareholding reports)")
+        from src import turnaround, turnaround_page
+        ta_ = turnaround.build(px, stocks, intraday=a.intraday, demo=a.demo)
+        turnaround_page.render(clean(ta_))
+        print(f"  turnarounds: {len(ta_['rows'])} troubled companies with a new owner, repair showing in {sum(1 for r in ta_['rows'] if r['st'] == 'yes')}")
+    except Exception as e:
+        print(f"  ! turnarounds skipped: {str(e)[:150]}")
     # Themes tab: structural themes, their baskets, rotation and news history
     th_chips = {}
     try:

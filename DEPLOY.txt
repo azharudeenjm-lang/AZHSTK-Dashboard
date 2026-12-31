@@ -1,20 +1,27 @@
-AZHSTK update: Early multibaggers tab
-=====================================
-Your repository already has pitchfork v4, so only these files change.
-Unzip, then upload with GitHub's "Add file > Upload files". Drag the files and both
-folders in together, so GitHub keeps the folders.
+AZHSTK update, 31 Dec 2026 (final): Forward test with RSI 78+ and RSI 78+ with GOLDBEES
 
-Repo root:     run.py, requirements.txt, DEPLOY.txt
-src/ folder:   multibagger.py (new), multibagger_page.py (new), config.py, profile_js.py
-data/ folder:  multibagger_seed.json.gz, multibagger_text_seed.json.gz, multibagger_notes.json (all new)
+This zip replaces every earlier December zip that was not uploaded (dec26b, dec29, dec30, dec31, dec31b).
+It contains the 29 Dec Turnarounds tab and the 26 Dec "current results" fix. You only need this one.
 
-The workflow file does not change. After uploading: Actions > Update dashboard > Run workflow,
-Market = India, leave every box unticked. It should take 30 to 35 minutes. The new tab sits after TAM screener.
+1. Unzip it on your computer.
+2. In the GitHub repository, choose Add file > Upload files. Drag in run.py, DEPLOY.txt and the src and
+   data folders together, then Commit.
+3. Go to Actions > Update dashboard > Run workflow. Choose India and leave the boxes unticked.
+4. When it finishes, open Forward test. You should see two buttons: "RSI 78+" and "RSI 78+ with GOLDBEES".
 
-To check that it refreshes by itself, open the run's log and look for these lines:
-  results: ... of ... stocks refreshed from Yahoo      (margins, sales, profit)
-  NSE filings for early multibaggers: ... read         (what is changing)
-If Yahoo refuses GitHub's server, the page keeps the figures in the starter file and warns
-once they are more than 7 days old.
+In the run log, look for these lines (first run only):
+  forward test: portfolio 'all' closed and archived
+  forward test: portfolio 'ab' closed and archived
+  forward test: portfolio 'rsi' started ...
+  forward test: portfolio 'gold' started ...
+A line starting "! forward test: gold price skipped" means the GOLDBEES price could not be read in that
+run. Gold is then left as it is until the next check.
 
-Your own notes: edit data/multibagger_notes.json.
+What changes in the Forward test (India):
+  RSI 78+: new, Rs 10,00,000. The current Buy criteria rules plus daily RSI (14) of 78 or more when buying.
+  RSI 78+ with GOLDBEES: new, Rs 10,00,000, same rules, and idle cash is held in GOLDBEES while new stock
+    buys are paused and GOLDBEES is above its 200-day average.
+  All signals and Quality A or B: stop and leave the page. Their trades, values and the open PANACHE
+    position stay saved in forward.json under "archive".
+The US forward test keeps its two portfolios.
+The workflow file does not change.
