@@ -1,12 +1,12 @@
 """Fundamentals, cached between runs.
 
-Two sources:
-  NSE quarterly results (api/results-comparision, one call per stock):
-     sales and profit growth vs the same quarter last year, trailing EPS -> P/E.
-     A few hundred stocks are refreshed per evening run (stocks that just
-     reported first, then never-fetched, then the oldest), so the whole list
-     is covered within about a week without slowing any one run much.
-  Yahoo (weekly, Saturday): ROE, debt/equity, margins, P/B, dividend yield,
+Sources:
+  India: from_results() reads the quarterly and yearly results that the Early
+     multibaggers tab downloads (src/multibagger.py): P/E, sales and profit
+     growth vs the same quarter last year, net margin, ROE, debt/equity, P/B.
+     NSE's own results feed (refresh_nse below) stopped at the December 2024
+     quarter, so it is no longer used.
+  Yahoo company info (weekly, Saturday; used for the US): ROE, debt/equity, margins, P/B, dividend yield,
      institutional holding. Yahoo often refuses GitHub's servers; then those
      fields simply stay empty.
 """
@@ -235,6 +235,80 @@ def load_nse():
         return {}
 
 
+MAX_RESULT_AGE = 230          # days since the quarter ended; older results are not shown at all
+
+
+def _fill_quarter(q, a):
+    """Yahoo sometimes skips one quarter. When the year and its other three quarters are there, the missing
+    sales are the difference (skipped when the answer looks unlike its neighbours). Checked on 411 known
+    quarters: half were within 0.2%, nine in ten within 14%. Profit is not filled this way, because there it was often 15% off."""
+    q = {k: dict(v) for k, v in q.items()}
+    for y, yr in a.items():
+        d = datetime.strptime(y, "%Y-%m-%d")
+        ends = [(pd.Timestamp(d) - pd.offsets.MonthEnd(3 * i)).strftime("%Y-%m-%d") for i in range(4)]
+        have = [e for e in ends if (q.get(e) or {}).get("r") is not None]
+        if len(have) == 3 and yr.get("r") is not None:
+            rest = [q[e]["r"] for e in have]
+            v = yr["r"] - sum(rest)
+            if 0.5 * min(rest) <= v <= 1.5 * max(rest):
+                q.setdefault(next(e for e in ends if e not in have), {})["r"] = round(v, 4)
+    return q
+
+
+def from_results(results, stocks, own_facts=None, today=None):
+    """{symbol: figures} from the shared results store ({"s": {sym: {"a": yearly, "q": quarterly}}}, Rs crore).
+    Profit is before one-off items. Figures older than MAX_RESULT_AGE are left out rather than shown as current."""
+    day = lambda s: datetime.strptime(s, "%Y-%m-%d")
+    now = day(today) if today else datetime.utcnow()
+    out = {}
+    for s in stocks:
+        d = (results.get("s") or {}).get(s["sym"])
+        if not d:
+            continue
+        a = d.get("a", {})
+        q = _fill_quarter(d.get("q", {}), a)
+        qs = [x for x in sorted(q) if q[x].get("r") is not None or q[x].get("n") is not None]
+        L, m = {}, {}
+        if qs and (now - day(qs[-1])).days <= MAX_RESULT_AGE:
+            L, m = q[qs[-1]], {"res_end": qs[-1]}
+        ago = next((q[x] for x in qs if L and 350 <= (day(qs[-1]) - day(x)).days <= 380), {})
+        if L.get("r") is not None and (ago.get("r") or 0) > 0:
+            m["sg"] = round((L["r"] / ago["r"] - 1) * 100, 1)
+        if L.get("n") is not None and ago.get("n"):
+            m["pg"] = round((L["n"] - ago["n"]) / abs(ago["n"]) * 100, 1)
+        if L.get("n") is not None and (L.get("r") or 0) > 0:
+            m["npm_q"] = round(L["n"] / L["r"] * 100, 1)
+        px = s.get("price")
+        sh = next((x[k]["s"] for x in (q, a) for k in sorted(x, reverse=True) if x[k].get("s")), None)
+        mc = px * sh if px and sh else None
+        own = ((own_facts or {}).get(s["sym"]) or {}).get("mc")
+        if own and (mc is None or not 0.7 < mc / own < 1.4):      # split or new shares not in the results yet
+            mc = own
+        last4 = [x for x in qs if q[x].get("n") is not None][-4:]
+        full = len(last4) == 4 and (day(last4[-1]) - day(last4[0])).days <= 290
+        n12 = sum(q[x]["n"] for x in last4) if full and L else None
+        yn = [y for y in sorted(a) if a[y].get("n") is not None]
+        if n12 is None and yn and (now - day(yn[-1])).days <= MAX_RESULT_AGE + 180:      # quarters missing: use the last full year
+            n12 = a[yn[-1]]["n"]
+        if n12 is None and not L:
+            continue
+        if mc:
+            m["mc"] = round(mc, 1)
+            if n12 and n12 > 0:
+                m["pe"] = round(mc / n12, 1)
+        ys = [y for y in sorted(a) if a[y].get("q")]
+        if ys:
+            eq = a[ys[-1]]["q"]
+            if eq > 0:
+                m["de"] = round((a[ys[-1]].get("d") or 0) / eq, 2)
+                if mc:
+                    m["pb"] = round(mc / eq, 2)
+                if n12 is not None:
+                    m["roe"] = round(n12 / eq * 100, 1)
+        out[s["sym"]] = m
+    return out
+
+
 FIN_SECTORS = ("Financial Services",)
 
 
@@ -249,9 +323,10 @@ def combine(stocks, fund_df, nse, own_facts):
         g = lambda d, k: (None if d.get(k) is None or (isinstance(d.get(k), float) and d.get(k) != d.get(k)) else d.get(k))
         f = {}
         eps = g(n, "eps_ttm")
-        f["pe"] = round(px / eps, 1) if px and eps and eps > 0 else g(y, "pe")
-        f["pb"], f["roe"], f["de"] = g(y, "pb"), g(y, "roe"), g(y, "de")
-        f["mc"] = o.get("mc") or g(y, "mcap_cr")
+        f["pe"] = g(n, "pe") if g(n, "pe") is not None else round(px / eps, 1) if px and eps and eps > 0 else g(y, "pe")
+        for k in ("pb", "roe", "de"):
+            f[k] = g(n, k) if g(n, k) is not None else g(y, k)
+        f["mc"] = o.get("mc") or g(n, "mc") or g(y, "mcap_cr")
         f["npm"] = g(n, "npm_q") if g(n, "npm_q") is not None else g(y, "margin")
         f["sg"] = g(n, "sg") if g(n, "sg") is not None else g(y, "rev_g")
         f["pg"] = g(n, "pg") if g(n, "pg") is not None else (g(y, "qeg") if g(y, "qeg") is not None else g(y, "eps_g"))

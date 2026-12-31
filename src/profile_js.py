@@ -531,7 +531,7 @@ function fundBlock(p){
   return `<div class="pf-sec"><h3>Fundamentals and alerts ${grade}</h3>
     ${alerts ? `<ul style="list-style:none;margin:0 0 10px;padding:0">${alerts}</ul>` : `<p class="pf-mut" style="font-size:.85rem;margin:0 0 8px">No promoter, insider, pledge, bulk-deal or surveillance alerts.</p>`}
     <div class="pf-kv">${cells.map(([k,x])=>`<div><span>${k}</span><b>${x}</b></div>`).join("")}</div>
-    <p class="pf-mut" style="font-size:.75rem;margin:6px 0 0">Quality grade: ROE 15%+, sales and profit growth 10%+, net margin 8%+, debt/equity 1 or less (not used for banks and finance companies), one grade lower if over 25% of promoter shares are pledged or the stock is under surveillance. Sources: NSE results, insider and pledge filings, bulk/block deals and delivery data; Yahoo for ROE, P/B and debt when available. "–" means not available yet.</p></div>`;
+    <p class="pf-mut" style="font-size:.75rem;margin:6px 0 0">Quality grade: ROE 15%+, sales and profit growth 10%+, net margin 8%+, debt/equity 1 or less (not used for banks and finance companies), one grade lower if over 25% of promoter shares are pledged or the stock is under surveillance. Sources: company results from Yahoo (profit before one-off items; ROE and debt use the latest yearly balance sheet), NSE insider and pledge filings, bulk/block deals and delivery data. "–" means not available yet.</p></div>`;
 }
 function newsBlock(p){
   const items = p.nw || [];
@@ -879,7 +879,7 @@ mountRegime();
   // one navigation bar for every page: all sections as blocks, in a fixed order, plus refresh controls
   const nav = document.querySelector("header nav"); if (!nav) return;
   const PAGES = [["index.html","Sector rotation"],["zones.html","Zones"],["themes.html","Themes"],["levels.html","Levels"],["setups.html","Setups"],
-    ["screener.html","Screener"],["buy.html","Buy criteria"],["forward.html","Forward test"],["tam.html","TAM screener"],["multibagger.html","Early multibaggers"],["watchlist.html","My list"],["backtest.html","Backtest"]];
+    ["screener.html","Screener"],["buy.html","Buy criteria"],["forward.html","Forward test"],["tam.html","TAM screener"],["multibagger.html","Early multibaggers"],["turnaround.html","Turnarounds"],["watchlist.html","My list"],["backtest.html","Backtest"]];
   const here = (location.pathname.split("/").pop() || "index.html").toLowerCase();
   // market switch: India pages sit at the site root, every other market in its own folder (us/, later ksa/)
   const MK = __MKT__;

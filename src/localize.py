@@ -65,7 +65,7 @@ US = [
     (r'NSE support, resistance', 'US support, resistance'),
     (r'\(NSE gives upcoming dates only\)', '(the calendar gives upcoming dates only)'),
     (r'one grade lower if over 25% of promoter shares are pledged or the stock is under surveillance\. '
-     r'Sources: NSE results, insider and pledge filings, bulk/block deals and delivery data; Yahoo for ROE, P/B and debt when available\.',
+     r'Sources: company results from Yahoo \(profit before one-off items; ROE and debt use the latest yearly balance sheet\), NSE insider and pledge filings, bulk/block deals and delivery data\.',
      'Source: Yahoo (refreshed weekly).'),
     (r'From NSE company filings and market news feeds', 'From US market news feeds'),
     (r'e\.g\. KRONOX', 'e.g. NVDA'),
