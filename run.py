@@ -330,7 +330,7 @@ def main():
         except Exception as e:
             print(f"  ! Schiff Pitchfork skipped: {str(e)[:120]}")
         by_page.pop("logs", None)
-        if INDIA:       # stocks that meet the Forward test's RSI rules now, for the list at the top of the page
+        if INDIA:       # stocks that meet the Forward test's RSI rules now, for its "Forward test rules" tab
             try:
                 from src import forward as fwd
                 by_page["fw"] = fwd.candidates(by_frames, px, stocks, fu, today, demo=a.demo)

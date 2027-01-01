@@ -43,15 +43,6 @@ TEMPLATE = r"""
 </header>
 <p class="stamp" id="gen"></p>
 
-<section class="panel" id="fw" hidden>
-  <h2>Stocks that meet the Forward test rules now</h2>
-  <p class="sub">The same buy rules as the RSI 78+ portfolios in the <a href="forward.html">Forward test</a>: the weekly breakout rules below, plus daily RSI (14) of 78 or more, not on NSE's ASM list today, not at its upper circuit, not in the trade-to-trade group (BE or BZ series), and a stop-loss no more than 20% below the price.</p>
-  <div class="tools" style="margin:0 0 8px"><label class="tog"><input type="checkbox" id="fw60" checked> <b>Apply the 60% market condition</b></label></div>
-  <p class="sub" id="fwst" style="margin:0 0 10px"></p>
-  <div class="tbl"><table id="fwt"></table></div>
-  <p class="sub" id="fwmiss" style="margin:10px 0 0"></p>
-</section>
-
 <section class="panel">
   <h2>Weekly momentum breakout</h2>
   <p class="sub">A stock qualifies on a weekly close when all of these hold. Built from what the biggest movers (like HFCL's April 2026 breakout) had in common, and tested on this dashboard's own 5 years of weekly prices.</p>
@@ -71,6 +62,7 @@ TEMPLATE = r"""
 
 <section class="panel">
   <div class="tabs" role="tablist">
+    <button role="tab" data-v="fw" id="fwtab" hidden aria-selected="false">Forward test rules (RSI 78+)</button>
     <button role="tab" data-v="open" aria-selected="true">Signals and open trades</button>
     <button role="tab" data-v="watch" aria-selected="false">Watch list</button>
     <button role="tab" data-v="exits" aria-selected="false">Recent exits</button>
@@ -91,6 +83,9 @@ TEMPLATE = r"""
     <label class="tog"><input type="checkbox" id="qab"> Quality A or B only</label>
     <label class="tog">Sort by <select id="sortk" class="sel"></select></label>
     <button type="button" id="sortd" class="tog sel" title="Reverse the order" style="cursor:pointer"></button>
+  </div>
+  <div class="tools" id="fwbar" style="display:none">
+    <label class="tog"><input type="checkbox" id="fw60" checked> <b>Apply the 60% market condition</b> (untick to find individual stocks while buying is paused)</label>
   </div>
   <div class="tools" id="logbar" style="display:none">
     <label class="tog">Rule <select id="lg_set" class="sel"><option value="by">Weekly momentum breakout (Buy criteria rule, breadth &gt; 60%)</option><option value="by50">Weekly momentum breakout, breadth &gt; 50%</option><option value="by0">Weekly momentum breakout, no market filter</option><option value="tt8">Trend Template 8/8</option><option value="tt7">Trend Template 7/8</option><option value="tte">Stage 2 start (early)</option><option value="t3">3-touch breakouts (all)</option><option value="t3s">3-touch breakouts (strong only)</option><option value="t3b">3-touch breakouts: best strategy (strong + wave 3 + breadth &gt; 50%)</option></select></label>
@@ -161,7 +156,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const fmt = (v, d=2) => v==null ? "–" : Number(v).toLocaleString("en-IN",{minimumFractionDigits:d,maximumFractionDigits:d});
 const pc = (v, d=1) => v==null ? "–" : `<span class="${v>=0?'ok':'bad'}">${v>0?"+":""}${fmt(v,d)}%</span>`;
 const dl = d => d ? new Date(d+"T00:00:00").toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"2-digit"}) : "–";
-let view = "open";
+let view = D.fw ? "fw" : "open";
 const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
 const riskEl = document.getElementById("risk"), cleanEl = document.getElementById("clean");
 riskEl.value = store.get("azh:buyrisk") || "";
@@ -183,28 +178,6 @@ function drawMkt(){
   sel.onchange = () => { bv = sel.value; store.set("azh:bybv", bv); drawMkt(); drawStats(); draw(); };
 }
 drawMkt();
-// ---------- stocks that meet the Forward test rules, with or without the 60% market condition ----------
-function drawFw(){
-  const F = D.fw; if (!F) return;
-  const $ = id => document.getElementById(id), cb = $("fw60"), rows = F.rows||[], ready = rows.filter(r=>!r.miss.length), miss = rows.filter(r=>r.miss.length);
-  const on = cb.checked, ok = !!(M && M.ok), block = on && !ok, n = ready.length;
-  const now = `${M ? M.now ?? "–" : "–"}% of liquid stocks are above their 50-day average, and the condition needs more than ${M ? M.min : 60}%.`;
-  const one = n === 1, cnt = `${n} stock${one?"":"s"}`;
-  $("fw").hidden = false;
-  $("fwst").innerHTML = block ? `<b class="bad">The market condition is not met.</b> ${now} ${n ? `<b>Untick the box to see the ${cnt} that meet${one?"s":""} every other rule.</b>` : "No stock meets every other rule either."}`
-    : ok ? `<b class="ok">The market condition is met.</b> ${now}`
-    : `<b class="bad">The 60% condition is ignored in this list.</b> ${now} The Forward test portfolios still follow it and are not buying these now. In the 15-year backtest, buying without this condition earned less and had deeper falls.`;
-  $("fwt").innerHTML = block ? "" : `<thead><tr><th class="l">Stock</th><th>Price</th><th>Week</th><th>Daily RSI</th><th>RS</th><th>From 52-week high</th><th>Stop-loss</th><th>Stop below price</th><th>Grade</th></tr></thead><tbody>${
-    ready.map(r=>`<tr><td class="name"><button class="psym" data-p="${esc(r.sym)}">${esc(r.sym)}</button><small>${esc(r.name||"")}${r.sector?" · "+esc(r.sector):""}</small>${(r.flags||[]).map(x=>`<span class="flag">${esc(x)}</span>`).join("")}</td><td>₹${fmt(r.price)}</td><td>${pc(r.wk)}</td><td>${fmt(r.rsi,0)}</td><td>${r.rs??"–"}</td><td>${pc(r.hi)}</td><td>₹${fmt(r.sl)}</td><td>${fmt(r.risk,1)}%</td><td>${esc(r.grade||"–")}</td></tr>`).join("") || '<tr><td colspan="9" class="mut">No stock meets all the rules right now.</td></tr>'}</tbody>`;
-  $("fwmiss").innerHTML = (!block && miss.length ? `<b>Broke out this week but fail${miss.length===1?"s":""} a stock check:</b> ${miss.slice(0,40).map(r=>`<button class="psym" data-p="${esc(r.sym)}">${esc(r.sym)}</button> <small class="mut">${esc(r.miss.join(", "))}</small>`).join(" · ")}<br>` : "")
-    + (F.asm && F.sec !== false ? `<small class="mut">ASM list published by NSE on ${dl(F.asm.date)}. Week ending ${dl(F.week)}.</small>` : `<small class="bad">NSE's ${F.asm ? "price band" : "ASM"} list could not be read, so no stock passes until it is available.</small>`);
-}
-if (D.fw){
-  const cb = document.getElementById("fw60");
-  cb.checked = store.get("azh:fw60") !== "0";
-  cb.onchange = () => { store.set("azh:fw60", cb.checked ? "1" : "0"); drawFw(); };
-  drawFw();
-}
 function drawStats(){
   const V = (D.variants||{})[bv] || {}, S = V.stats || D.stats, T2 = V.two || {};
   const sg = v => v==null ? "–" : (v>0?"+":"")+fmt(v,1)+"%";
@@ -248,6 +221,7 @@ const TT = since => [["Default (leaders first)", null, 1], ["Entry date", r=>r.t
 const t3bEl = document.getElementById("t3best");
 if (t3bEl){ t3bEl.checked = (localStorage.getItem("azh:t3best") ?? "1") === "1"; t3bEl.onchange = () => { try { localStorage.setItem("azh:t3best", t3bEl.checked ? "1" : "0"); } catch(e){} draw(); }; }
 const SORTS = {
+  fw: [["RS (strongest first)", r=>r.rs, -1], ["Daily RSI", r=>r.rsi, -1], ["Gain this week", r=>r.wk, -1], ["Stop closest to the price", r=>r.risk, 1], ["Quality grade", r=>r.grade, 1], ["Price", r=>r.price, -1], NAME],
   open: [["Default", null, 1], ["Signal date", r=>r.sd, -1], RS, ["Gain now", r=>r.gain, -1], ["Max gain since entry", r=>r.best, -1], ["Risk %", r=>r.risk, 1],
          ["Room to the trailing stop", r=>r.room, 1], ["Breakout week gain", r=>r.wkg, -1], ["Quality grade", r=>r.grade, 1], NAME],
   watch: [["Default", null, 1], ["Distance to trigger", r=>r.dist, 1], RS, ["Nearest 52-week high", r=>r.hi52, -1], NAME],
@@ -618,19 +592,43 @@ lg("lg_csv").onclick = () => {
   const csv = ["Symbol,Name,Entry date,Entry,Exit date,Exit or price now,Gain %,Max gain %,Held,Exit reason,Strong,Breadth at signal %"].concat(rows.map(r=>[r.sym,r.name,r.ed,r.ep,r.xd||"open",r.xp,r.g,r.mx,r.days,r.why||"",r.strong?"yes":"",r.br??""].map(q).join(","))).join("\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"})); a.download = `trades_${lg("lg_set").value}.csv`; document.body.appendChild(a); a.click(); a.remove();
 };
+// ---------- Forward test rules: breakouts of this week, with or without the 60% market condition ----------
+if (D.fw){
+  const cb = document.getElementById("fw60");
+  document.getElementById("fwtab").hidden = false;
+  cb.checked = store.get("azh:fw60") !== "0";
+  cb.onchange = () => { store.set("azh:fw60", cb.checked ? "1" : "0"); draw(); };
+}
+function drawFw(t, hint){
+  const F = D.fw, on = document.getElementById("fw60").checked, ok = !!(M && M.ok), block = on && !ok, min = M ? M.min : 60, now = M ? M.now ?? "–" : "–";
+  const rows = srt((F.rows||[]).filter(r=>!qabEl.checked || ["A","B"].includes(r.grade)))
+    .map(r=>({...r, no: block ? [`market condition not met (${now}%, needs more than ${min}%)`, ...r.miss] : r.miss}));
+  const yes = rows.filter(r=>!r.no.length), no = rows.filter(r=>r.no.length);
+  hint.innerHTML = `The buy rules of the RSI 78+ portfolios in the <a href="forward.html">Forward test</a>: the weekly breakout rules above, plus daily RSI (14) of 78 or more, not on NSE's ASM list, not at the upper circuit, not in the trade-to-trade group (BE or BZ series), and a stop-loss no more than 20% below the price.<div style="margin:8px 0 0">${
+    ok ? `<b class="ok">The market condition is met:</b> ${now}% of liquid stocks are above their 50-day average (needs more than ${min}%).`
+    : on ? `<b class="bad">The market condition is not met:</b> ${now}% of liquid stocks are above their 50-day average, and it needs more than ${min}%. So no stock passes while the box is ticked.`
+    : `<b class="bad">The 60% condition is switched off in this list only.</b> ${now}% of liquid stocks are above their 50-day average. The Forward test portfolios still follow the condition and are not buying these. In the 15-year backtest, buying without it earned less and had deeper falls.`}</div>`;
+  const line = r => `<tr>${nm(r)}<td>₹${fmt(r.price)}</td><td>${pc(r.wk)}</td><td>${fmt(r.rsi,1)}</td><td>${r.rs??"–"}</td><td>${pc(r.hi)}</td><td>₹${fmt(r.sl)}</td><td>${fmt(r.risk,1)}%</td><td>${esc(r.grade||"–")}</td><td>${r.no.length ? "–" : qty(r.price, r.sl)}</td><td class="l" style="white-space:normal;min-width:180px">${r.no.length ? `<span class="bad">${esc(r.no.join("; "))}</span>` : `<b class="ok">${ok ? "Passes every rule" : "Passes every other rule"}</b>`} ${flags(r.flags)}</td></tr>`;
+  const group = (title, L, none) => `<tr><td colspan="11" class="l" style="padding-top:14px"><b>${title} (${L.length})</b></td></tr>` + (L.map(line).join("") || (none ? `<tr><td colspan="11" class="mut">${none}</td></tr>` : ""));
+  t.innerHTML = `<thead><tr><th class="l">Stock</th><th>Price</th><th>Week</th><th>Daily RSI</th><th>RS</th><th>From 52-wk high</th><th>Stop-loss</th><th>Stop below price</th><th>Grade</th><th>Qty</th><th class="l">Result</th></tr></thead><tbody>${
+    group(on || ok ? "Pass every rule" : "Pass every rule except the market condition", yes, "No stock passes right now.")}${group("Broke out this week but miss a rule", no, "None.")}</tbody>`;
+  document.getElementById("more").innerHTML = F.asm && F.sec !== false ? `<small class="mut">Week ending ${dl(F.week)}. ASM list published by NSE on ${dl(F.asm.date)}.</small>` : `<small class="bad">NSE's ${F.asm ? "price band" : "ASM"} list could not be read, so no stock passes until it is available.</small>`;
+}
 function draw(){
   document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected", b.dataset.v===view));
   const t = document.getElementById("t"), hint = document.getElementById("hint");
   lg("logbar").style.display = view === "log" ? "" : "none"; lg("more").innerHTML = "";
+  lg("fwbar").style.display = view === "fw" ? "" : "none";
   lg("ttebar").style.display = view === "tte" ? "" : "none";
   lg("apbar").style.display = view === "ap" ? "" : "none";
   lg("smcbar").style.display = view === "smc" ? "" : "none";
   lg("pfbar").style.display = view === "pf" ? "" : "none";
   lg("t3bar").style.display = view === "t3" ? "" : "none";
   lg("cprbar").style.display = view === "cpr" ? "" : "none";
-  hint.style.maxWidth = (view === "ap" || view === "tte" || view === "smc" || view === "pf" || view === "cpr") ? "none" : "";
-  document.querySelectorAll("#clean,#qab,#risk").forEach(e=>e.closest("label").style.display = view==="log" || view==="cpr" || view==="pf" || ((view==="tte" || view==="ap" || view==="smc") && e.id!=="risk") ? "none" : "");
+  hint.style.maxWidth = (view === "fw" || view === "ap" || view === "tte" || view === "smc" || view === "pf" || view === "cpr") ? "none" : "";
+  document.querySelectorAll("#clean,#qab,#risk").forEach(e=>e.closest("label").style.display = view==="log" || view==="cpr" || view==="pf" || (view==="fw" && e.id==="clean") || ((view==="tte" || view==="ap" || view==="smc") && e.id!=="risk") ? "none" : "");
   if (view==="log"){ drawLog(t, hint); return; }
+  if (view==="fw"){ drawFw(t, hint); return; }
   if (view==="ap"){ drawAP(t, hint); return; }
   if (view==="smc"){ drawSMC(t, hint); return; }
   if (view==="pf"){ drawPF(t, hint); return; }
