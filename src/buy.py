@@ -256,5 +256,6 @@ def build(px, stocks, facts=None, earn=None, today=None):
     page = {"open": open_now, "watch": watch[:60], "exits": exits[:40], "stats": stats, "forming": forming,
             "week": ds[-1] if ds else None, "log": logs["60"], "logs": logs, "variants": variants, "mkt": mkt,
             "blocked": blocked[:40], "open_v": open_v, "exits_v": exits_v}
-    frames = {"c": c, "l": l, "sma": sma, "sig": sig, "rs": rs, "forming": forming, "mkt": {k: mkt[k] for k in ("min", "now", "ok")}}
+    frames = {"c": c, "l": l, "sma": sma, "sig": sig, "sig_raw": sig_raw, "rs": rs, "hi52": hi52, "forming": forming,
+              "flags": {cols[j][:-3]: v for j, v in flags_of.items() if v}, "mkt": {k: mkt[k] for k in ("min", "now", "ok")}}
     return page, recs, sc, frames

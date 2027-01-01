@@ -44,10 +44,11 @@ svg.eq{width:100%;height:auto;display:block}
   <div class="tabs" role="tablist" id="books"></div>
   <div class="kpi" id="kpi"></div>
   <p class="mstat" id="goldst" hidden style="margin:12px 0 0"></p>
+  <p class="mstat" id="asmst" hidden style="margin:12px 0 0"></p>
 </section>
 <section class="panel"><h2>Portfolio value</h2><div id="chart"></div></section>
 <section class="panel"><h2>Open positions</h2><div class="tbl"><table id="pos"></table></div></section>
-<section class="panel" id="pendsec"><h2>Qualifying now, not bought</h2><p class="sub">These stocks meet the Buy criteria right now but were not bought: all 10 slots are full, it was already sold this week, or <span id="pwhy"></span>.</p><div class="tbl"><table id="pend"></table></div></section>
+<section class="panel" id="pendsec"><h2>Qualifying now, not bought</h2><p class="sub"><span id="pwhy"></span></p><div class="tbl"><table id="pend"></table></div></section>
 <section class="panel"><h2>Closed trades</h2><div class="tbl"><table id="closed"></table></div></section>
 <p class="note">Rules: checked on every price update. Sell when the price is below the trailing stop (the higher of the breakout-week low and the 10-week average of completed weeks). Buy when a stock meets the Buy criteria with this week's bar so far (above its 12-week high, up 8%+ on the week, RS top 20%, within 5% of its 52-week high), <b id="mnote"></b>strongest first, up to 10 stocks, about 10% each, whole shares, stop-loss at the week's low so far. <span id="rnote"></span>A stock sold this week is not bought back the same week. 0.15% cost on each buy and sell. Prices are about 15 minutes delayed and checks are about 15 minutes apart, so real fills will differ. Paper trading only, not investment advice.</p>
 </div>
@@ -65,13 +66,29 @@ if (!D.books[cur]) cur = Object.keys(D.books)[0];
 document.getElementById("gen").textContent = `Updated ${D.generated}. Last check: ${D.last_week ? dl(D.last_week) + " IST" : "none yet"}.`;
 const HA = D.hist || [];
 const M = D.mkt || null, RSI = !!D.books.rsi;
-document.getElementById("pwhy").textContent = RSI ? "its daily RSI is below 78" : "(for the A/B portfolio) its grade is lower";
+document.getElementById("pwhy").textContent = RSI ? "These stocks meet the Buy criteria right now but were not bought. The last column says why."
+  : "These stocks meet the Buy criteria right now but were not bought: all 10 slots are full, it was already sold this week, or (for the A/B portfolio) its grade is lower.";
 document.getElementById("mnote").textContent = M ? `only while more than ${M.min}% of liquid stocks are above their 50-day average, ` : "";
-document.getElementById("rnote").textContent = RSI ? "Both portfolios buy only if the stock's daily RSI (14) is also 78 or more at that moment; they do not sell because of RSI. " + (D.books.gold ? "The GOLDBEES portfolio also holds its idle cash in the gold ETF while new stock buys are paused and GOLDBEES is above its 200-day average. It sells the gold when either ends, and does not buy it back on the same day. " : "") : "";
+document.getElementById("rnote").textContent = RSI ? "Both portfolios buy only if the stock's daily RSI (14) is also 78 or more at that moment; they do not sell because of RSI. They skip a stock whose stop-loss would be more than 20% below the buy price, and a stock that is on NSE's ASM list, at its upper circuit or in the trade-to-trade group (BE or BZ series) at that moment. These are checked only at buying: a stock that joins such a list later is kept and sold by the normal rules. They also sell when the price is 20% below the highest price seen since buying. " + (D.books.gold ? "The GOLDBEES portfolio also holds its idle cash in the gold ETF while new stock buys are paused and GOLDBEES is above its 200-day average. It sells the gold when either ends, and does not buy it back on the same day. " : "") : "";
+if (RSI){
+  const el = document.getElementById("asmst"), A = D.asm; el.hidden = false; el.className = "mstat " + (A ? "" : "off");
+  const ok = A && D.sec !== false; el.className = "mstat " + (ok ? "" : "off");
+  el.innerHTML = ok ? `<b>Checks before buying:</b> ASM, upper circuit and trade-to-trade. Using NSE's ASM list published on ${dl(A.date)}, with ${A.n} stocks on it, and its latest price band list.`
+    : "<b>NSE's " + (A ? "price band" : "ASM") + " list could not be read.</b> New stock buys wait until it is available. Open positions keep their stops.";
+}
 if (M && M.now != null){
   const el = document.getElementById("mkt"); el.hidden = false; el.className = "mstat " + (M.ok ? "on" : "off");
   el.innerHTML = M.ok ? `<b>Buying is on.</b> ${M.now}% of liquid stocks are above their 50-day average (needs more than ${M.min}%).`
     : `<b>Not buying now: the market condition is not met.</b> ${M.now}% of liquid stocks are above their 50-day average, and new buys need more than ${M.min}%. Open positions keep their stops, and cash waits.`;
+}
+function whyNot(x, B){
+  const w = [];
+  if (M && M.now != null && !M.ok) w.push("market condition not met");
+  if (x.rsi == null || x.rsi < 78) w.push("RSI below 78");
+  w.push(...(x.chk || []));
+  if (x.far) w.push("stop more than 20% away");
+  if (!w.length) w.push(B.pos.length >= 10 ? "all 10 slots are full" : "sold this week, or no cash left");
+  return w.join("; ");
 }
 function draw(){
   const B = D.books[cur], keys = Object.keys(D.books);
@@ -118,7 +135,7 @@ function draw(){
   const held = new Set(B.pos.map(p=>p.sym));
   const pend = (D.pending||[]).filter(x=> !held.has(x.sym));
   document.getElementById("pendsec").hidden = !pend.length;
-  document.getElementById("pend").innerHTML = `<thead><tr><th class="l">Stock</th><th>Price</th><th>Stop-loss if bought</th><th>Grade</th><th>Daily RSI</th></tr></thead><tbody>${pend.map(x=>`<tr>${nm(x.sym,x.name)}<td>₹${fmt(x.price)}</td><td>₹${fmt(x.sl)}</td><td>${esc(x.grade||"–")}</td><td>${x.rsi==null?"–":fmt(x.rsi,0)}</td></tr>`).join("")}</tbody>`;
+  document.getElementById("pend").innerHTML = `<thead><tr><th class="l">Stock</th><th>Price</th><th>Stop-loss if bought</th><th>Grade</th><th>Daily RSI</th>${RSI ? '<th class="l">Why not bought</th>' : ""}</tr></thead><tbody>${pend.map(x=>`<tr>${nm(x.sym,x.name)}<td>₹${fmt(x.price)}</td><td>₹${fmt(x.sl)}</td><td>${esc(x.grade||"–")}</td><td>${x.rsi==null?"–":fmt(x.rsi,0)}</td>${RSI ? `<td class="name">${esc(whyNot(x, B))}</td>` : ""}</tr>`).join("")}</tbody>`;
   document.getElementById("closed").innerHTML = `<thead><tr><th class="l">Stock</th><th>Bought</th><th>Price</th><th>Sold</th><th>Price</th><th>Qty</th><th>Weeks</th><th>Reason</th><th>P&amp;L</th><th>P&amp;L %</th></tr></thead><tbody>${B.closed.map(x=>`<tr>
     ${x.gold ? `<td class="name"><b>${x.sym}</b><small>Gold ETF</small></td>` : nm(x.sym,"")}<td>${dl(x.ed)}</td><td>₹${fmt(x.ep)}</td><td>${dl(x.xd)}</td><td>₹${fmt(x.xp)}</td><td>${x.q.toLocaleString("en-IN")}</td><td>${x.weeks}</td><td>${esc(x.why)}</td><td>${x.pnl>=0?'<span class="ok">':'<span class="bad">'}${rs_(x.pnl)}</span></td><td>${pc(x.pct)}</td></tr>`).join("") || '<tr><td colspan="10" class="mut">No closed trades yet.</td></tr>'}</tbody>`;
 }

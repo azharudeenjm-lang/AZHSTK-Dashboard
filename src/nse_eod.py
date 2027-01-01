@@ -171,24 +171,52 @@ def patch(out, benchmark, days=None, session=None):
     return filled
 
 
-def price_bands():
-    """{symbol: daily price band %} from NSE's security list (circuit limits).
-    Stocks with "No Band" (most F&O stocks) are left out."""
+_sec = {}
+
+
+def security_list():
+    """NSE's security list, read once per run: {"band": {symbol: daily price band %}, "t2t": {symbol: series}, "fresh": bool}.
+    Stocks with "No Band" (most F&O stocks) have no entry in "band". "t2t" holds the trade-to-trade stocks (BE, BZ, and ST, SZ
+    for SME). "fresh" is False when there is no list, or only a saved one older than 10 days."""
+    if _sec:
+        return _sec
     cache = DIR / "sec_list.csv"
     session = requests.Session()
     session.headers.update(HEAD)
-    raw = _get(session, "/content/equities/sec_list.csv")
+    raw, fresh = _get(session, "/content/equities/sec_list.csv"), True
     if raw:
         DIR.mkdir(parents=True, exist_ok=True)
         cache.write_bytes(raw)
     elif cache.exists():
         raw = cache.read_bytes()
+        fresh = time.time() - cache.stat().st_mtime < 10 * 86400
     if not raw:
         print("  circuit bands: NSE list not available")
-        return {}
-    df = pd.read_csv(io.BytesIO(raw))
+        _sec.update(band={}, t2t={}, fresh=False)
+        return _sec
+    df = pd.read_csv(io.BytesIO(raw), dtype=str)
     df.columns = [c.strip().lower() for c in df.columns]
-    band = pd.to_numeric(df["band"].astype(str).str.strip(), errors="coerce")
-    out = {str(s).strip(): float(b) for s, b in zip(df["symbol"], band) if pd.notna(b) and b > 0}
-    print(f"  circuit bands: {len(out)} stocks")
-    return out
+    df["symbol"], df["series"] = df["symbol"].str.strip(), df["series"].str.strip()
+    num = pd.to_numeric(df["band"].str.strip(), errors="coerce")
+    band = {s: float(b) for s, b in zip(df["symbol"], num) if pd.notna(b) and b > 0}
+    normal = set(df.loc[df["series"].isin(["EQ", "SM"]), "symbol"])
+    t2t = {s: k for s, k in zip(df["symbol"], df["series"]) if k in ("BE", "BZ", "ST", "SZ") and s not in normal}
+    print(f"  circuit bands: {len(band)} stocks, trade-to-trade: {len(t2t)}")
+    _sec.update(band=band, t2t=t2t, fresh=fresh and len(df) > 1000)
+    return _sec
+
+
+def price_bands():
+    """{symbol: daily price band %} from NSE's security list (circuit limits)."""
+    return security_list()["band"]
+
+
+def at_upper(price, high, prev, band):
+    """True when the price is at the day's upper circuit. band: today's price band in %, None for stocks without one.
+    The list is renewed in the evening, so a price at the day's high that is up exactly 2, 5, 10 or 20% counts too."""
+    if not band or not prev or not (price > prev):
+        return False
+    tol = max(0.0015 * prev, 0.011)          # limits are rounded down to the tick size
+    if price >= prev * (1 + band / 100) - tol:
+        return True
+    return price >= high * 0.9999 and any(abs(price - prev * (1 + b / 100)) <= tol for b in (2, 5, 10, 20))

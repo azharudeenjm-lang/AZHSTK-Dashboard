@@ -43,6 +43,15 @@ TEMPLATE = r"""
 </header>
 <p class="stamp" id="gen"></p>
 
+<section class="panel" id="fw" hidden>
+  <h2>Stocks that meet the Forward test rules now</h2>
+  <p class="sub">The same buy rules as the RSI 78+ portfolios in the <a href="forward.html">Forward test</a>: the weekly breakout rules below, plus daily RSI (14) of 78 or more, not on NSE's ASM list today, not at its upper circuit, not in the trade-to-trade group (BE or BZ series), and a stop-loss no more than 20% below the price.</p>
+  <div class="tools" style="margin:0 0 8px"><label class="tog"><input type="checkbox" id="fw60" checked> <b>Apply the 60% market condition</b></label></div>
+  <p class="sub" id="fwst" style="margin:0 0 10px"></p>
+  <div class="tbl"><table id="fwt"></table></div>
+  <p class="sub" id="fwmiss" style="margin:10px 0 0"></p>
+</section>
+
 <section class="panel">
   <h2>Weekly momentum breakout</h2>
   <p class="sub">A stock qualifies on a weekly close when all of these hold. Built from what the biggest movers (like HFCL's April 2026 breakout) had in common, and tested on this dashboard's own 5 years of weekly prices.</p>
@@ -174,6 +183,28 @@ function drawMkt(){
   sel.onchange = () => { bv = sel.value; store.set("azh:bybv", bv); drawMkt(); drawStats(); draw(); };
 }
 drawMkt();
+// ---------- stocks that meet the Forward test rules, with or without the 60% market condition ----------
+function drawFw(){
+  const F = D.fw; if (!F) return;
+  const $ = id => document.getElementById(id), cb = $("fw60"), rows = F.rows||[], ready = rows.filter(r=>!r.miss.length), miss = rows.filter(r=>r.miss.length);
+  const on = cb.checked, ok = !!(M && M.ok), block = on && !ok, n = ready.length;
+  const now = `${M ? M.now ?? "–" : "–"}% of liquid stocks are above their 50-day average, and the condition needs more than ${M ? M.min : 60}%.`;
+  const one = n === 1, cnt = `${n} stock${one?"":"s"}`;
+  $("fw").hidden = false;
+  $("fwst").innerHTML = block ? `<b class="bad">The market condition is not met.</b> ${now} ${n ? `<b>Untick the box to see the ${cnt} that meet${one?"s":""} every other rule.</b>` : "No stock meets every other rule either."}`
+    : ok ? `<b class="ok">The market condition is met.</b> ${now}`
+    : `<b class="bad">The 60% condition is ignored in this list.</b> ${now} The Forward test portfolios still follow it and are not buying these now. In the 15-year backtest, buying without this condition earned less and had deeper falls.`;
+  $("fwt").innerHTML = block ? "" : `<thead><tr><th class="l">Stock</th><th>Price</th><th>Week</th><th>Daily RSI</th><th>RS</th><th>From 52-week high</th><th>Stop-loss</th><th>Stop below price</th><th>Grade</th></tr></thead><tbody>${
+    ready.map(r=>`<tr><td class="name"><button class="psym" data-p="${esc(r.sym)}">${esc(r.sym)}</button><small>${esc(r.name||"")}${r.sector?" · "+esc(r.sector):""}</small>${(r.flags||[]).map(x=>`<span class="flag">${esc(x)}</span>`).join("")}</td><td>₹${fmt(r.price)}</td><td>${pc(r.wk)}</td><td>${fmt(r.rsi,0)}</td><td>${r.rs??"–"}</td><td>${pc(r.hi)}</td><td>₹${fmt(r.sl)}</td><td>${fmt(r.risk,1)}%</td><td>${esc(r.grade||"–")}</td></tr>`).join("") || '<tr><td colspan="9" class="mut">No stock meets all the rules right now.</td></tr>'}</tbody>`;
+  $("fwmiss").innerHTML = (!block && miss.length ? `<b>Broke out this week but fail${miss.length===1?"s":""} a stock check:</b> ${miss.slice(0,40).map(r=>`<button class="psym" data-p="${esc(r.sym)}">${esc(r.sym)}</button> <small class="mut">${esc(r.miss.join(", "))}</small>`).join(" · ")}<br>` : "")
+    + (F.asm && F.sec !== false ? `<small class="mut">ASM list published by NSE on ${dl(F.asm.date)}. Week ending ${dl(F.week)}.</small>` : `<small class="bad">NSE's ${F.asm ? "price band" : "ASM"} list could not be read, so no stock passes until it is available.</small>`);
+}
+if (D.fw){
+  const cb = document.getElementById("fw60");
+  cb.checked = store.get("azh:fw60") !== "0";
+  cb.onchange = () => { store.set("azh:fw60", cb.checked ? "1" : "0"); drawFw(); };
+  drawFw();
+}
 function drawStats(){
   const V = (D.variants||{})[bv] || {}, S = V.stats || D.stats, T2 = V.two || {};
   const sg = v => v==null ? "–" : (v>0?"+":"")+fmt(v,1)+"%";

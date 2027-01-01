@@ -4,7 +4,11 @@ Two portfolios, each starting with ₹10,00,000:
   "rsi" - India: Buy criteria signals (liquid stocks), but only when the stock's daily RSI (14)
           is 78 or more at the moment of buying
   "gold" - India: same as "rsi", and idle cash is held in the gold ETF GOLDBEES while the market
-          condition blocks new stock buys and GOLDBEES is above its 200-day average (see _gold_step)
+          condition blocks new stock buys and GOLDBEES is above its 200-day average (see _gold_buy)
+          Both of these also: sell when the price is 20% below the highest price since buying, skip a
+          stock whose first stop is more than 20% below the buy price, and skip a stock that is on NSE's
+          ASM list, at its upper circuit or in the trade-to-trade group when it would be bought.
+          These are checked only at buying: a stock that joins such a list later is kept.
   "all" - other markets: every Buy criteria signal
   "ab"  - other markets: only stocks graded Quality A or B at the time of the signal
 India's "all" and "ab" ended when "rsi" and "gold" started (31 Dec 2026).
@@ -42,6 +46,7 @@ RSI_MIN, RSI_N = 78, 14      # the "rsi" portfolio: daily RSI at the moment of b
 BOOKS = {"rsi": f"RSI {RSI_MIN}+", "gold": f"RSI {RSI_MIN}+ with GOLDBEES"} if INDIA else {"all": "All Buy criteria signals", "ab": "Quality A or B only"}
 
 RSI_BOOKS = ("rsi", "gold")
+TRAIL, MAX_STOP = 0.20, 0.20     # RSI portfolios: sell this far below the highest price since buying; skip a stock whose stop is further away
 GOLD, GOLD_MA, GOLD_MIN = "GOLDBEES", 200, 0.02     # gold ETF, its trend average (days), smallest cash share worth moving
 
 
@@ -164,11 +169,17 @@ def _val(book, price):
     return book["cash"] + sum(p["q"] * (price.get(s) or p["last"]) for s, p in book["pos"].items()) + (g["q"] * g["last"] if g else 0)
 
 
-def _step(st, fu, c, l, sma, sig, rs, w, w_done, price, when, week_id, rsi=None, gold=None, paused=False):
+def _far(price, stop):
+    """True when the first stop is too far below the price for the RSI portfolios."""
+    return 1 - stop / price > MAX_STOP
+
+
+def _step(st, fu, c, l, sma, sig, rs, w, w_done, price, when, week_id, rsi=None, gold=None, paused=False, blocked=None):
     """One check: exits first (price below the trailing stop), then new buys.
     w: weekly bar (index label) whose signals and low are used (the week in progress during the week);
     w_done: last COMPLETED week, whose 10-week average sets the trailing stop; price: {sym: price now};
-    rsi: {sym: daily RSI now}; gold: gold_now(); paused: the market condition blocks new stock buys."""
+    rsi: {sym: daily RSI now}; gold: gold_now(); paused: the market condition blocks new stock buys;
+    blocked: symbols the RSI portfolios must not buy now (see buy_checks), None when a list is missing (then they do not buy)."""
     rsi = rsi or {}
     sig_now = [t for t in sig.columns[sig.loc[w].fillna(False).values.astype(bool)]]
     sig_now.sort(key=lambda t: -(rs.at[w, t] if np.isfinite(rs.at[w, t]) else 0))
@@ -182,15 +193,18 @@ def _step(st, fu, c, l, sma, sig, rs, w, w_done, price, when, week_id, rsi=None,
                 continue
             sm = srow.get(s + SFX) if srow is not None else None
             trail = max(p["sl"], sm if sm is not None and np.isfinite(sm) else -1)
-            p["trail"] = round(float(trail), 2)
             p["best"] = max(p.get("best", p["ep"]), px_)
+            why = "Stop-loss" if trail == p["sl"] else "Trailing stop"
+            if key in RSI_BOOKS and p["best"] * (1 - TRAIL) > trail:
+                trail, why = p["best"] * (1 - TRAIL), f"{TRAIL * 100:.0f}% below its highest price"
+            p["trail"] = round(float(trail), 2)
             p["last"] = px_
             if px_ < trail:
                 proceeds = p["q"] * px_ * (1 - COST)
                 book["cash"] += proceeds
                 cost_in = p["q"] * p["ep"] * (1 + COST)
                 book["closed"].append({"sym": s, "ed": p["ed"], "ep": p["ep"], "q": p["q"], "xd": when, "xp": round(px_, 2),
-                                       "why": "Stop-loss" if trail == p["sl"] else "Trailing stop",
+                                       "why": why,
                                        "pnl": round(proceeds - cost_in, 0), "pct": round((proceeds / cost_in - 1) * 100, 1),
                                        "weeks": int((pd.Timestamp(when[:10]) - pd.Timestamp(p["ed"][:10])).days // 7), "wk": week_id})
                 del book["pos"][s]
@@ -207,11 +221,13 @@ def _step(st, fu, c, l, sma, sig, rs, w, w_done, price, when, week_id, rsi=None,
                 continue
             if key == "ab" and (fu.get(s) or {}).get("qg") not in ("A", "B"):
                 continue
-            if key in RSI_BOOKS and not (rsi.get(s) or 0) >= RSI_MIN:
+            if key in RSI_BOOKS and (not (rsi.get(s) or 0) >= RSI_MIN or blocked is None or s in blocked):
                 continue
             px_ = price.get(s)
             sl = float(l.at[w, t])
             if px_ is None or not np.isfinite(sl) or px_ <= sl:
+                continue
+            if key in RSI_BOOKS and _far(px_, sl):
                 continue
             amt = min(value / SLOTS, book["cash"])
             q = int(amt // (px_ * (1 + COST)))
@@ -227,12 +243,84 @@ def _step(st, fu, c, l, sma, sig, rs, w, w_done, price, when, week_id, rsi=None,
     return acted
 
 
+def buy_checks(px, cols, today):
+    """The stock checks made only at buying, for the tickers in cols:
+    {"asm": NSE's ASM list or None, "sec": security list available, "why": {symbol: [reasons]}}."""
+    from . import asm as asm_list, nse_eod
+    asm, sec, why = asm_list.current(today), nse_eod.security_list(), {}
+    for t in cols:
+        s, w = t[:-3], []
+        on = ((asm or {}).get("syms") or {}).get(s)
+        if on:
+            w.append(f"on the ASM list ({on})")
+        if s in sec["t2t"]:
+            w.append(f"trade-to-trade group ({sec['t2t'][s]})")
+        c = px["Close"][t].dropna()
+        if len(c) > 1:
+            h = px["High"][t].get(c.index[-1], np.nan)
+            h = float(h) if np.isfinite(h) else float(c.iloc[-1])
+            if nse_eod.at_upper(float(c.iloc[-1]), h, float(c.iloc[-2]), sec["band"].get(s)):
+                w.append("at its upper circuit")
+        if w:
+            why[s] = w
+    return {"asm": asm, "sec": bool(sec["fresh"]), "why": why}
+
+
+def candidates(frames, px, stocks, fu, today, demo=False):
+    """For the Buy criteria page: every stock that meets the weekly breakout rules now, WITHOUT the 60% market condition,
+    with the reasons ("miss") why the RSI portfolios would not buy it. An empty "miss" means only the market condition,
+    a free slot and cash are needed."""
+    c, l, rs, sig = frames["c"], frames["l"], frames["rs"], frames["sig_raw"]
+    info, out = {s["sym"]: s for s in stocks}, []
+    chk = {"asm": None, "sec": True, "why": {}}
+    if len(c.index):
+        w = c.index[-1]
+        cols = [t for t in sig.columns[sig.loc[w].fillna(False).values.astype(bool)] if t in px["Close"].columns]
+        if not demo:
+            chk = buy_checks(px, cols, today)
+        latest = px["Close"][cols].ffill().iloc[-1]
+        rsi = daily_rsi(px["Close"][cols]).iloc[-1] if cols else {}
+        for t in cols:
+            s, p, sl, r = t[:-3], float(latest[t]), float(l.at[w, t]), float(rsi[t])
+            if not (np.isfinite(p) and np.isfinite(sl)) or p <= sl:
+                continue
+            miss = []
+            if not r >= RSI_MIN:
+                miss.append(f"RSI {r:.0f}" if np.isfinite(r) else "no RSI")
+            miss += chk["why"].get(s, [])
+            if not demo:
+                miss += _no_list(chk)
+            if _far(p, sl):
+                miss.append(f"stop {(1 - sl / p) * 100:.0f}% away")
+            prev, hi = float(c[t].iloc[-2]) if len(c.index) > 1 else np.nan, float(frames["hi52"].at[w, t])
+            out.append({"sym": s, "name": (info.get(s) or {}).get("name"), "sector": (info.get(s) or {}).get("sector"),
+                        "grade": (fu.get(s) or {}).get("qg"), "price": round(p, 2), "rsi": round(r, 1) if np.isfinite(r) else None,
+                        "wk": round((p / prev - 1) * 100, 1) if np.isfinite(prev) and prev else None,
+                        "rs": round(float(rs.at[w, t]) * 100) if np.isfinite(rs.at[w, t]) else None,
+                        "hi": round((p / hi - 1) * 100, 1) if np.isfinite(hi) and hi else None,
+                        "sl": round(sl, 2), "risk": round((1 - sl / p) * 100, 1), "miss": miss,
+                        "flags": [x for x in (frames.get("flags") or {}).get(s, []) if not x.startswith("Surveillance: ASM")]})
+    out.sort(key=lambda x: -(x["rs"] or 0))
+    return {"rows": out, "week": w.strftime("%Y-%m-%d") if len(c.index) else None,
+            **_lists(chk)}
+
+
+def _no_list(chk):
+    return ([] if chk["asm"] else ["ASM list not available"]) + ([] if chk["sec"] else ["price band list not available"])
+
+
+def _lists(chk):
+    a = chk["asm"]
+    return {"asm": {"date": a["date"], "n": len(a["syms"])} if a else None, "sec": chk["sec"]}
+
+
 def update(frames, px, stocks, fu, benchmark, today, full_run=True, demo=False):
     """Called on every run (also the 30-minute market-hours ones). frames: weekly frames from buy.build.
     fu: {sym: fundamentals incl. 'qg'}. Returns the page payload."""
     c, l, sma, sig, rs = frames["c"], frames["l"], frames["sma"], frames["sig"], frames["rs"]
     done = [d for d in c.index if d.strftime("%Y-%m-%d") <= today]       # completed weekly bars
     w_done = done[-1] if done else None
+    chk = None
     w = c.index[-1]                                                        # this week (in progress or just completed)
     info = {s["sym"]: s for s in stocks}
     latest = px["Close"].ffill().iloc[-1]
@@ -251,7 +339,7 @@ def update(frames, px, stocks, fu, benchmark, today, full_run=True, demo=False):
             pr = c.loc[wk]
             pmap = {t[:-3]: float(v) for t, v in pr.items() if np.isfinite(v)}
             _step(st, fu, c, l, sma, sig, rs, wk, done[k - 1], pmap, wk.strftime("%Y-%m-%d") + " 15:30", wk.strftime("%Y-%m-%d"),
-                  rsi_at(rsi_d.loc[:wk].iloc[-1]))
+                  rsi_at(rsi_d.loc[:wk].iloc[-1]), blocked=())
             st["hist"].append([wk.strftime("%Y-%m-%d")] + [round(_val(b, pmap), 0) for b in st["books"].values()] +
                               [round(float(px["Close"][benchmark].asof(wk)), 2) if benchmark in px["Close"] else None])
     if not st:
@@ -263,8 +351,12 @@ def update(frames, px, stocks, fu, benchmark, today, full_run=True, demo=False):
         w_ref = w_done if w_done is not None and w_done == w else (done[-1] if done else None)
         mkt = frames.get("mkt") or {}
         gold = gold_now() if "gold" in st["books"] else None
+        if any(k in RSI_BOOKS for k in st["books"]):
+            raw = frames.get("sig_raw", sig)
+            chk = buy_checks(px, [t for t in raw.columns[raw.loc[w].fillna(False).values.astype(bool)] if t in px["Close"].columns], today)
         paused = mkt.get("now") is not None and not mkt.get("ok")
-        acted = _step(st, fu, c, l, sma, sig, rs, w, w_ref, price, when, w.strftime("%Y-%m-%d"), rsi, gold, paused)
+        acted = _step(st, fu, c, l, sma, sig, rs, w, w_ref, price, when, w.strftime("%Y-%m-%d"), rsi, gold, paused,
+                      blocked=chk["why"] if chk and not _no_list(chk) else None)
         if gold:
             st["gold"] = gold
         st["last_week"] = when
@@ -293,13 +385,15 @@ def update(frames, px, stocks, fu, benchmark, today, full_run=True, demo=False):
     # ---------- page payload ----------
     out = {"start": st["start"], "capital": CAPITAL, "last_week": st["last_week"], "hist": st["hist"], "books": {},
            "mkt": frames.get("mkt"),
-           "gold": st.get("gold") if "gold" in st["books"] else None}
+           "gold": st.get("gold") if "gold" in st["books"] else None,
+           **(_lists(chk) if chk else {"asm": None, "sec": False})}
     pending = []
     if len(c.index):
         d = c.index[-1]
         pending = [{"sym": t[:-3], "name": (info.get(t[:-3]) or {}).get("name"), "price": round(float(c.at[d, t]), 2),
                     "rsi": round(rsi[t[:-3]], 1) if t[:-3] in rsi else None,
-                    "sl": round(float(l.at[d, t]), 2), "grade": (fu.get(t[:-3]) or {}).get("qg")}
+                    "sl": round(float(l.at[d, t]), 2), "grade": (fu.get(t[:-3]) or {}).get("qg"),
+                    "chk": (chk["why"].get(t[:-3], []) + _no_list(chk)) if chk else [], "far": _far(float(c.at[d, t]), float(l.at[d, t]))}
                    for t in sig.columns[sig.loc[d].fillna(False).values.astype(bool)]]
     for key, book in st["books"].items():
         val = _val(book, price)
