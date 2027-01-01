@@ -44,23 +44,6 @@ TEMPLATE = r"""
 <p class="stamp" id="gen"></p>
 
 <section class="panel">
-  <h2>Weekly momentum breakout</h2>
-  <p class="sub">A stock qualifies on a weekly close when all of these hold. Built from what the biggest movers (like HFCL's April 2026 breakout) had in common, and tested on this dashboard's own 5 years of weekly prices.</p>
-  <div class="ckl">
-    <div><b>1. Breakout</b><span>Weekly close above the highest high of the previous 12 weeks.</span></div>
-    <div><b>2. Strong push</b><span>Up at least 8% on the week.</span></div>
-    <div><b>3. Leader</b><span>6-month return in the top 20% of all liquid stocks (RS 80+).</span></div>
-    <div><b>4. Near highs</b><span>Close within 5% of the 52-week high.</span></div>
-    <div><b>5. Market filter</b><span>New entries only while market breadth is above 60%: more than 60% of liquid stocks closing above their own 50-day average. Below that, no new entries; open trades keep their stops.</span></div>
-    <div><b>Stop-loss</b><span>Low of the breakout week. Exit if a week closes below it.</span></div>
-    <div><b>Trailing stop</b><span>The 10-week average once it rises above the stop-loss. Exit on the first weekly close below it. Never move it down.</span></div>
-  </div>
-</section>
-
-<section class="panel" id="mkt"></section>
-<section class="panel" id="stats"></section>
-
-<section class="panel">
   <div class="tabs" role="tablist">
     <button role="tab" data-v="fw" id="fwtab" hidden aria-selected="false">Forward test rules (RSI 78+)</button>
     <button role="tab" data-v="open" aria-selected="true">Signals and open trades</button>
@@ -147,6 +130,23 @@ TEMPLATE = r"""
   <div class="tbl"><table id="t"></table></div>
   <div id="more" style="margin:10px 0 0"></div>
 </section>
+
+<section class="panel">
+  <h2>Weekly momentum breakout</h2>
+  <p class="sub">A stock qualifies on a weekly close when all of these hold. Built from what the biggest movers (like HFCL's April 2026 breakout) had in common, and tested on this dashboard's own 5 years of weekly prices.</p>
+  <div class="ckl">
+    <div><b>1. Breakout</b><span>Weekly close above the highest high of the previous 12 weeks.</span></div>
+    <div><b>2. Strong push</b><span>Up at least 8% on the week.</span></div>
+    <div><b>3. Leader</b><span>6-month return in the top 20% of all liquid stocks (RS 80+).</span></div>
+    <div><b>4. Near highs</b><span>Close within 5% of the 52-week high.</span></div>
+    <div><b>5. Market filter</b><span>New entries only while market breadth is above 60%: more than 60% of liquid stocks closing above their own 50-day average. Below that, no new entries; open trades keep their stops.</span></div>
+    <div><b>Stop-loss</b><span>Low of the breakout week. Exit if a week closes below it.</span></div>
+    <div><b>Trailing stop</b><span>The 10-week average once it rises above the stop-loss. Exit on the first weekly close below it. Never move it down.</span></div>
+  </div>
+</section>
+
+<section class="panel" id="mkt"></section>
+<section class="panel" id="stats"></section>
 <p class="note">Signals use weekly bars. The week in progress is marked <span class="new form">forming</span>: it only counts if it still qualifies at Friday's close. Stops are checked on weekly closes, so a stock can dip below a stop during the week and recover. For information only, not investment advice.</p>
 </div>
 <style>.sel{font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--line,#ccc);background:var(--panel,#fff);color:inherit}</style>
@@ -604,7 +604,7 @@ function drawFw(t, hint){
   const rows = srt((F.rows||[]).filter(r=>!qabEl.checked || ["A","B"].includes(r.grade)))
     .map(r=>({...r, no: block ? [`market condition not met (${now}%, needs more than ${min}%)`, ...r.miss] : r.miss}));
   const yes = rows.filter(r=>!r.no.length), no = rows.filter(r=>r.no.length);
-  hint.innerHTML = `The buy rules of the RSI 78+ portfolios in the <a href="forward.html">Forward test</a>: the weekly breakout rules above, plus daily RSI (14) of 78 or more, not on NSE's ASM list, not at the upper circuit, not in the trade-to-trade group (BE or BZ series), and a stop-loss no more than 20% below the price.<div style="margin:8px 0 0">${
+  hint.innerHTML = `The buy rules of the RSI 78+ portfolios in the <a href="forward.html">Forward test</a>: the weekly breakout rules further down this page, plus daily RSI (14) of 78 or more, not on NSE's ASM list, not at the upper circuit, not in the trade-to-trade group (BE or BZ series), and a stop-loss no more than 20% below the price.<div style="margin:8px 0 0">${
     ok ? `<b class="ok">The market condition is met:</b> ${now}% of liquid stocks are above their 50-day average (needs more than ${min}%).`
     : on ? `<b class="bad">The market condition is not met:</b> ${now}% of liquid stocks are above their 50-day average, and it needs more than ${min}%. So no stock passes while the box is ticked.`
     : `<b class="bad">The 60% condition is switched off in this list only.</b> ${now}% of liquid stocks are above their 50-day average. The Forward test portfolios still follow the condition and are not buying these. In the 15-year backtest, buying without it earned less and had deeper falls.`}</div>`;
