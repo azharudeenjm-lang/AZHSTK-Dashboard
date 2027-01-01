@@ -330,6 +330,13 @@ def main():
         except Exception as e:
             print(f"  ! Schiff Pitchfork skipped: {str(e)[:120]}")
         by_page.pop("logs", None)
+        if INDIA:       # stocks that meet the Forward test's RSI rules now, for the list at the top of the page
+            try:
+                from src import forward as fwd
+                by_page["fw"] = fwd.candidates(by_frames, px, stocks, fu, today, demo=a.demo)
+                print(f"  forward test rules: {sum(not x['miss'] for x in by_page['fw']['rows'])} of {len(by_page['fw']['rows'])} breakouts pass every stock check")
+            except Exception as e:
+                print(f"  ! forward test rules list skipped: {str(e)[:120]}")
         buy_page.render(clean(by_page))
         for t, r in by_sc.items():
             sg["w"].setdefault(t, {}).update(r)
