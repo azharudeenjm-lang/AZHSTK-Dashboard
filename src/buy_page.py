@@ -63,6 +63,7 @@ TEMPLATE = r"""
 <section class="panel">
   <div class="tabs" role="tablist">
     <button role="tab" data-v="fw" id="fwtab" hidden aria-selected="false">Forward test rules (RSI 78+)</button>
+    <button role="tab" data-v="pt" id="pttab" hidden aria-selected="false">Past trades (RSI 78+)</button>
     <button role="tab" data-v="open" aria-selected="true">Signals and open trades</button>
     <button role="tab" data-v="watch" aria-selected="false">Watch list</button>
     <button role="tab" data-v="exits" aria-selected="false">Recent exits</button>
@@ -86,6 +87,12 @@ TEMPLATE = r"""
   </div>
   <div class="tools" id="fwbar" style="display:none">
     <label class="tog"><input type="checkbox" id="fw60" checked> <b>Apply the 60% market condition</b> (untick to find individual stocks while buying is paused)</label>
+  </div>
+  <div class="tools" id="ptbar" style="display:none">
+    <label class="tog">Show <select id="pt_st" class="sel"><option value="">All trades</option><option value="win">Closed with a profit</option><option value="loss">Closed with a loss</option></select></label>
+    <label class="tog">Year bought <select id="pt_y" class="sel"><option value="">All</option></select></label>
+    <label class="tog">Stock <input type="search" id="pt_q" placeholder="e.g. HFCL" style="width:110px"></label>
+    <button type="button" id="pt_csv" class="tog sel" style="cursor:pointer">⬇ Download CSV</button>
   </div>
   <div class="tools" id="logbar" style="display:none">
     <label class="tog">Rule <select id="lg_set" class="sel"><option value="by">Weekly momentum breakout (Buy criteria rule, breadth &gt; 60%)</option><option value="by50">Weekly momentum breakout, breadth &gt; 50%</option><option value="by0">Weekly momentum breakout, no market filter</option><option value="tt8">Trend Template 8/8</option><option value="tt7">Trend Template 7/8</option><option value="tte">Stage 2 start (early)</option><option value="t3">3-touch breakouts (all)</option><option value="t3s">3-touch breakouts (strong only)</option><option value="t3b">3-touch breakouts: best strategy (strong + wave 3 + breadth &gt; 50%)</option></select></label>
@@ -199,7 +206,8 @@ function drawStats(){
 }
 drawStats();
 document.addEventListener("click", ev => { if (ev.target && ev.target.id === "seeby"){ ev.preventDefault();
-  document.getElementById("lg_set").value = bv === "60" ? "by" : "by" + bv; view = "log"; logN = 300; draw(); document.querySelector(".tabs").scrollIntoView({behavior:"smooth"}); } });
+  document.getElementById("lg_set").value = bv === "60" ? "by" : "by" + bv; view = "log"; logN = 300; draw(); document.querySelector(".tabs").scrollIntoView({behavior:"smooth"}); }
+  if (ev.target && ev.target.id === "seept"){ ev.preventDefault(); view = "pt"; ptN = 100; draw(); document.querySelector(".tabs").scrollIntoView({behavior:"smooth"}); } });
 function qty(entry, sl){ const r = +riskEl.value; if (!r || !entry || !sl || entry <= sl) return "–"; const q = Math.floor(r / (entry - sl)); return `${q.toLocaleString("en-IN")} <small class="mut">(₹${Math.round(q*entry).toLocaleString("en-IN")})</small>`; }
 const flags = f => (f||[]).map(x=>`<span class="flag">${esc(x)}</span>`).join("");
 const qabEl = document.getElementById("qab"); qabEl.checked = store.get("azh:buyqab") === "1";
@@ -236,6 +244,7 @@ const SORTS = {
   smc: [["Entry week (newest)", r=>r.ed, -1], ["Gain", r=>r.g, -1], ["Max gain", r=>r.mx, -1], ["RS", r=>r.rs, -1], ["Still open first", r=>r.open?1:0, -1], NAME],
   ap: [["Breakout week (newest)", r=>r.ed, -1], RS, ["Gain", r=>r.g, -1], ["Max gain", r=>r.mx, -1], ["Volume ×", r=>r.a[14], -1], ["Still open first", r=>r.open?1:0, -1], NAME],
   log: [["Entry date", r=>r.ed, -1], ["Exit date", r=>r.xd, -1], ["Gain", r=>r.g, -1], ["Max gain", r=>r.mx, -1], ["Days / weeks held", r=>r.days, -1], ["Entry price", r=>r.ep, -1], NAME],
+  pt: [["Date bought", r=>r.ed, -1], ["Date sold", r=>r.xd, -1], ["Profit", r=>r.g, -1], ["Days held", r=>r.days, -1], NAME],
   t3n: [["Default", null, 1], ["Distance to trigger", r=>r.dist, 1], RS, ["Touches", r=>r.touches, -1], ["Trendline length (weeks)", r=>r.span, -1], NAME],
 };
 const sortK = document.getElementById("sortk"), sortD = document.getElementById("sortd");
@@ -595,7 +604,7 @@ lg("lg_csv").onclick = () => {
 // ---------- Forward test rules: breakouts of this week, with or without the 60% market condition ----------
 if (D.fw){
   const cb = document.getElementById("fw60");
-  document.getElementById("fwtab").hidden = false;
+  document.getElementById("fwtab").hidden = document.getElementById("pttab").hidden = false;
   cb.checked = store.get("azh:fw60") !== "0";
   cb.onchange = () => { store.set("azh:fw60", cb.checked ? "1" : "0"); draw(); };
 }
@@ -604,7 +613,7 @@ function drawFw(t, hint){
   const rows = srt((F.rows||[]).filter(r=>!qabEl.checked || ["A","B"].includes(r.grade)))
     .map(r=>({...r, no: block ? [`market condition not met (${now}%, needs more than ${min}%)`, ...r.miss] : r.miss}));
   const yes = rows.filter(r=>!r.no.length), no = rows.filter(r=>r.no.length);
-  hint.innerHTML = `The buy rules of the RSI 78+ portfolios in the <a href="forward.html">Forward test</a>: the weekly breakout rules above, plus daily RSI (14) of 78 or more, not on NSE's ASM list, not at the upper circuit, not in the trade-to-trade group (BE or BZ series), and a stop-loss no more than 20% below the price.<div style="margin:8px 0 0">${
+  hint.innerHTML = `The buy rules of the RSI 78+ portfolios in the <a href="forward.html">Forward test</a>: the weekly breakout rules above, plus daily RSI (14) of 78 or more, not on NSE's ASM list, not at the upper circuit, not in the trade-to-trade group (BE or BZ series), and a stop-loss no more than 20% below the price. <a href="#" id="seept" style="color:var(--focus);font-weight:600">See past trades of these rules →</a><div style="margin:8px 0 0">${
     ok ? `<b class="ok">The market condition is met:</b> ${now}% of liquid stocks are above their 50-day average (needs more than ${min}%).`
     : on ? `<b class="bad">The market condition is not met:</b> ${now}% of liquid stocks are above their 50-day average, and it needs more than ${min}%. So no stock passes while the box is ticked.`
     : `<b class="bad">The 60% condition is switched off in this list only.</b> ${now}% of liquid stocks are above their 50-day average. The Forward test portfolios still follow the condition and are not buying these. In the 15-year backtest, buying without it earned less and had deeper falls.`}</div>`;
@@ -614,10 +623,69 @@ function drawFw(t, hint){
     group(on || ok ? "Pass every rule" : "Pass every rule except the market condition", yes, "No stock passes right now.")}${group("Broke out this week but miss a rule", no, "None.")}</tbody>`;
   document.getElementById("more").innerHTML = F.asm && F.sec !== false ? `<small class="mut">Week ending ${dl(F.week)}. ASM list published by NSE on ${dl(F.asm.date)}.</small>` : `<small class="bad">NSE's ${F.asm ? "price band" : "ASM"} list could not be read, so no stock passes until it is available.</small>`;
 }
+// ---------- Past trades of the Forward test rules: live paper trades, then the 15-year backtest ----------
+let PT = null, ptN = 100;
+const ptDays = (a, b) => Math.round((new Date(b.slice(0,10)) - new Date(a.slice(0,10))) / 864e5);
+function ptLoad(){
+  const get = f => fetch(f, {cache:"no-cache"}).then(r=>r.ok?r.json():Promise.reject());
+  return Promise.all([get("rsi_backtest.json"), get("forward.json").catch(()=>null)]).then(([b, f])=>{
+    const back = b.trades.map(a=>({sym:a[0], name:b.names[a[0]], ed:a[1], ep:a[2], xd:a[3], xp:a[4], sl:a[5], g:a[6], why:a[7], days:ptDays(a[1], a[3])}));
+    const live = {};          // both portfolios buy the same stocks, so a trade made by both is one row
+    for (const [k, label] of [["rsi","RSI 78+"], ["gold","with GOLDBEES"]]){
+      const B = ((f||{}).books||{})[k]; if (!B) continue;
+      const add = r => { const id = [r.sym, r.ed, r.xd].join("|"); (live[id] = live[id] || {...r, name:"", live:1, in:[]}).in.push(label); };
+      (B.closed||[]).forEach(x=>add({sym:x.sym, ed:x.ed, ep:x.ep, xd:x.xd, xp:x.xp, g:x.pct, why:x.why, days:ptDays(x.ed, x.xd)}));
+      Object.entries(B.pos||{}).forEach(([s, p])=>{ const last = p.last ?? p.ep; add({sym:s, ed:p.ed, ep:p.ep, xd:null, xp:last, sl:p.sl, g:(last/p.ep-1)*100, why:"", days:ptDays(p.ed, f.last_week || p.ed)}); });
+    }
+    PT = {back, live:Object.values(live), from:b.from, to:b.to, years:b.years, ok:!!f, start:((f||{}).starts||{}).rsi || (f||{}).start};
+  });
+}
+function ptRows(L){
+  const st = lg("pt_st").value, y = lg("pt_y").value, q = lg("pt_q").value.trim().toUpperCase();
+  return srt(L.filter(r=>!(st==="win" && !(r.xd && r.g > 0)) && !(st==="loss" && !(r.xd && r.g <= 0)) && !(y && !r.ed.startsWith(y)) && !(q && !r.sym.includes(q) && !(r.name||"").toUpperCase().includes(q))));
+}
+function drawPT(t, hint){
+  const more = lg("more");
+  if (!PT){
+    hint.textContent = "Loading past trades…"; t.innerHTML = "";
+    ptLoad().then(()=>{
+      lg("pt_y").innerHTML = '<option value="">All</option>' + [...new Set([...PT.live, ...PT.back].map(r=>r.ed.slice(0,4)))].sort().reverse().map(y=>`<option>${y}</option>`).join("");
+      if (view==="pt") draw(); }).catch(()=>{ if (view==="pt") hint.textContent = "The trade list could not be loaded. Open this tab again in a minute."; PT = null; });
+    return;
+  }
+  const back = ptRows(PT.back), live = ptRows(PT.live), avg = a => a.length ? a.reduce((s,r)=>s+r.g,0)/a.length : null, sg = v => v==null ? "–" : (v>0?"+":"")+fmt(v,1)+"%";
+  const w = back.filter(r=>r.g>0), l = back.filter(r=>r.g<=0), yr = d => d.slice(0,4), lc = PT.live.filter(r=>r.xd).length;
+  hint.innerHTML = `<p style="margin:0 0 10px"><b>Backtest, not real trades:</b> what the RSI 78+ with GOLDBEES rules would have bought from ${yr(PT.from)} to ${yr(PT.to)}, up to 10 stocks at a time. Trades of the live forward test are listed first, under their own heading.</p>
+    <div class="kpi" style="margin:0 0 10px"><div><b>${back.length.toLocaleString("en-IN")}</b><small>backtest trades shown</small></div>
+    <div><b>${back.length?fmt(w.length/back.length*100,0)+"%":"–"}</b><small>made money</small></div>
+    <div><b class="ok">${sg(avg(w))}</b><small>average winner</small></div><div><b class="bad">${sg(avg(l))}</b><small>average loser</small></div>
+    <div><b class="${(avg(back)||0)>=0?'ok':'bad'}">${sg(avg(back))}</b><small>average per trade</small></div></div>
+    <details style="margin:0 0 10px"><summary style="cursor:pointer"><b>Backtest year by year</b></summary><div class="tbl" style="margin:8px 0 0"><table><thead><tr><th class="l">Year</th><th>Portfolio</th><th>NIFTY 50</th><th>Deepest fall</th><th>Stocks bought</th><th>Won</th></tr></thead><tbody>${
+      PT.years.slice().reverse().map(a=>{ const b = PT.back.filter(r=>yr(r.ed)===String(a[0])); return `<tr><td class="l">${a[0]}</td><td>${pc(a[1])}</td><td>${pc(a[2])}</td><td>${pc(a[3])}</td><td>${b.length}</td><td>${b.length?fmt(b.filter(r=>r.g>0).length/b.length*100,0)+"%":"–"}</td></tr>`; }).join("")}</tbody></table></div>
+      <p class="sub" style="margin:6px 0 0">Portfolio includes the GOLDBEES held while buying was paused. Deepest fall is from the highest value so far.</p></details>
+    <span class="mut">Backtest profit is after 0.15% cost on each buy and sell, before tax. Prices are the real share price on the buying day; the sale price is on the same scale, adjusted for later splits, bonuses and dividends, so it can differ from the price quoted that day.</span>`;
+  const sym = r => r.live || r.name ? nm(r) : `<td class="name"><b>${esc(r.sym)}</b><small>no longer listed under this name</small></td>`;
+  const row = r => `<tr>${sym(r)}<td>${pc(r.g)}</td><td>${dl(r.ed.slice(0,10))}<small class="mut" style="display:block">₹${fmt(r.ep)}</small></td><td>${r.xd ? dl(r.xd.slice(0,10)) : '<span class="new">open</span>'}<small class="mut" style="display:block">₹${fmt(r.xp)}${r.xd?"":" now"}</small></td><td>${r.days} d</td><td>${r.sl==null?"–":"₹"+fmt(r.sl)}</td><td class="l">${esc(r.why||"–")}${r.live?`<small class="mut" style="display:block">${esc(r.in.length>1?"both portfolios":r.in[0])}</small>`:""}</td></tr>`;
+  const head = x => `<tr><td colspan="7" class="l" style="padding-top:14px"><b>${x}</b></td></tr>`;
+  t.innerHTML = `<thead><tr><th class="l">Stock</th><th>Profit</th><th>Bought</th><th>Sold</th><th>Held</th><th>First stop-loss</th><th class="l">Why sold</th></tr></thead><tbody>${
+    head(`Live forward test${PT.start?` since ${dl(PT.start)}`:""} (${lc} closed, ${PT.live.length-lc} open)`)}${live.map(row).join("") || `<tr><td colspan="7" class="l mut">${!PT.ok ? "Could not be loaded right now." : PT.live.length ? "No live trades match." : "No trades yet. They appear here after the first buy."}</td></tr>`}${
+    head(`Backtest ${yr(PT.from)} to ${yr(PT.to)} (${back.length})`)}${back.slice(0, ptN).map(row).join("") || '<tr><td colspan="7" class="l mut">No trades match.</td></tr>'}</tbody>`;
+  more.innerHTML = back.length > ptN ? `<button type="button" class="sel" style="cursor:pointer" id="pt_more">Show ${Math.min(200, back.length-ptN)} more (${back.length-ptN} hidden)</button>` : "";
+  if (lg("pt_more")) lg("pt_more").onclick = () => { ptN += 200; draw(); };
+}
+["pt_st","pt_y"].forEach(id=>lg(id).onchange = () => { ptN = 100; draw(); });
+lg("pt_q").oninput = () => { ptN = 100; draw(); };
+lg("pt_csv").onclick = () => {
+  if (!PT) return;
+  const q = v => `"${String(v??"").replace(/"/g,'""')}"`;
+  const csv = ["Type,Symbol,Name,Bought,Buy price,Sold,Sale price or price now,Profit %,Days held,First stop-loss,Why sold"].concat([...ptRows(PT.live), ...ptRows(PT.back)].map(r=>[r.live?"Live forward test":"Backtest",r.sym,r.name,r.ed,r.ep,r.xd||"open",r.xp,Math.round(r.g*10)/10,r.days,r.sl,r.why].map(q).join(","))).join("\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"})); a.download = "past_trades_rsi78.csv"; document.body.appendChild(a); a.click(); a.remove();
+};
 function draw(){
   document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected", b.dataset.v===view));
   const t = document.getElementById("t"), hint = document.getElementById("hint");
   lg("logbar").style.display = view === "log" ? "" : "none"; lg("more").innerHTML = "";
+  lg("ptbar").style.display = view === "pt" ? "" : "none";
   lg("fwbar").style.display = view === "fw" ? "" : "none";
   lg("ttebar").style.display = view === "tte" ? "" : "none";
   lg("apbar").style.display = view === "ap" ? "" : "none";
@@ -625,9 +693,10 @@ function draw(){
   lg("pfbar").style.display = view === "pf" ? "" : "none";
   lg("t3bar").style.display = view === "t3" ? "" : "none";
   lg("cprbar").style.display = view === "cpr" ? "" : "none";
-  hint.style.maxWidth = (view === "fw" || view === "ap" || view === "tte" || view === "smc" || view === "pf" || view === "cpr") ? "none" : "";
-  document.querySelectorAll("#clean,#qab,#risk").forEach(e=>e.closest("label").style.display = view==="log" || view==="cpr" || view==="pf" || (view==="fw" && e.id==="clean") || ((view==="tte" || view==="ap" || view==="smc") && e.id!=="risk") ? "none" : "");
+  hint.style.maxWidth = (view === "fw" || view === "pt" || view === "ap" || view === "tte" || view === "smc" || view === "pf" || view === "cpr") ? "none" : "";
+  document.querySelectorAll("#clean,#qab,#risk").forEach(e=>e.closest("label").style.display = view==="log" || view==="pt" || view==="cpr" || view==="pf" || (view==="fw" && e.id==="clean") || ((view==="tte" || view==="ap" || view==="smc") && e.id!=="risk") ? "none" : "");
   if (view==="log"){ drawLog(t, hint); return; }
+  if (view==="pt"){ drawPT(t, hint); return; }
   if (view==="fw"){ drawFw(t, hint); return; }
   if (view==="ap"){ drawAP(t, hint); return; }
   if (view==="smc"){ drawSMC(t, hint); return; }
