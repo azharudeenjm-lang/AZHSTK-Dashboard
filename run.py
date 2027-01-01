@@ -24,7 +24,7 @@ import pandas as pd
 from src import (analytics, backtest, backtest_page, dashboard, earnings, fib, levels, levels_page, profiles, pwa,
                  screener_page, series, setups, setups_page, signals, strength, watchlist_page, zones, zones_page)
 import json
-from src.config import BENCHMARK, DOCS, INDIA, MARKET, MARKETS, MKT, NEWS_TOP_MOVERS
+from src.config import BENCHMARK, DATA, DOCS, INDIA, MARKET, MARKETS, MKT, NEWS_TOP_MOVERS
 from src.config import SFX, TZ_LABEL, WEEK_END, now_mkt
 
 
@@ -333,6 +333,7 @@ def main():
         if INDIA:       # stocks that meet the Forward test's RSI rules now, for its "Forward test rules" tab
             try:
                 from src import forward as fwd
+                (DOCS / "rsi_backtest.json").write_bytes((DATA / "rsi_backtest.json").read_bytes())      # its "Past trades" tab
                 by_page["fw"] = fwd.candidates(by_frames, px, stocks, fu, today, demo=a.demo)
                 print(f"  forward test rules: {sum(not x['miss'] for x in by_page['fw']['rows'])} of {len(by_page['fw']['rows'])} breakouts pass every stock check")
             except Exception as e:
