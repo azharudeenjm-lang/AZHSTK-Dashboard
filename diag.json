@@ -1,0 +1,60 @@
+{
+ "/api/corporates-pit": {
+  "ok": 1,
+  "fail": 0,
+  "codes": [],
+  "sample": "{\"acqNameList\":[],\"data\":[]}"
+ },
+ "/api/corporate-pledgedata": {
+  "ok": 1,
+  "fail": 0,
+  "codes": [],
+  "sample": "{\"comNameList\":[\"20 Microns Limited\",\"21st Century Management Services Limited\",\"360 ONE WAM LIMITED\",\"3M India Limited\",\"3P Land Holdings Limited\",\"63 moons technologies limited\",\"A2Z Infra Engineering Limited\",\"ABB India Limited\",\"ACC Limited\",\"ADF Foods Limited\",\"AGS Transact Technologies Limited\",\"AIA Engineering Limited\",\"AION-TECH SOLUTIONS LIMITED\",\"AJR INFRA AND TOLLING LIMITED\",\"AMD Industries Limited\",\"ANDHRA PAPER LIMITED\",\"APL Apollo Tubes Limited\",\"ARSS Infrastructure Projects Limited\",\"ATLANTAA LIMITED\",\"ATN International Limited\",\"AU Small Finance Bank Limited\",\"AURUS GEM CORPORATION LIMITED\",\"AVG Logistics Limited\",\"AVT Natural Products Limited\",\"AXISCADES Technologies Limited\",\"Aadhar Housing Finance Limited\",\"Aarti Drugs Limited\",\"Aarti Industries Limited\",\"Aarti Pharmalabs Limited\",\"Aban Offshore Limited\",\"Abans Financial Services Limited\",\"Abhishek Corporation Limited\",\"Accelya Solutions India Limited\",\"Accuracy Shipping Limited\",\"Action Construction Equipment Limited\",\"Adani Energy Solutions Limited\",\"Adani Enterprises Limited\",\"Adani Green Energy Limited\",\"Adani Ports and Special Economic Zone Limited\",\"Adani Power Limited\",\"Aditya Birla Capital Limited\",\"Aditya Birla Fashion and Retail Limited\",\"Aditya Birla Money Limited\",\"Aditya Birla Real Estate Limited\",\"Ador Welding Limited\",\"Advanced Enzyme Technologies Limited\",\"Advani Hotels & Resorts (India) Limited\",\"Advent Hotels International Limited\",\"Aegis Logistics Limited\",\"Aequs Limited\",\"Afcons Infrast"
+ },
+ "/api/snapshot-capital-market-largedeal": {
+  "ok": 1,
+  "fail": 0,
+  "codes": [],
+  "sample": "{\"as_on_date\":\"01-Jan-2027\",\"BULK_DEALS_DATA\":[{\"buySell\":\"SELL\",\"clientName\":\"HRTI PRIVATE LIMITED\",\"date\":\"01-Jan-2027\",\"name\":\"Ujin Pharma Limited\",\"qty\":\"391206\",\"remarks\":\"-\",\"symbol\":\"UJINPHARMA\",\"watp\":\"208.02\"},{\"buySell\":\"SELL\",\"clientName\":\"MARWADI CHANDARANA INTERMEDIARIES BROKERS PRIVATE LIMITED\",\"date\":\"01-Jan-2027\",\"name\":\"Ujin Pharma Limited\",\"qty\":\"424630\",\"remarks\":\"-\",\"symbol\":\"UJINPHARMA\",\"watp\":\"219.58\"},{\"buySell\":\"SELL\",\"clientName\":\"JUMP TRADING FINANCIAL INDIA PRIVATE LIMITED\",\"date\":\"01-Jan-2027\",\"name\":\"Ujin Pharma Limited\",\"qty\":\"1916784\",\"remarks\":\"-\",\"symbol\":\"UJINPHARMA\",\"watp\":\"210.95\"},{\"buySell\":\"SELL\",\"clientName\":\"JUNOMONETA FINSOL PRIVATE LIMITED\",\"date\":\"01-Jan-2027\",\"name\":\"Ujin Pharma Limited\",\"qty\":\"1901445\",\"remarks\":\"-\",\"symbol\":\"UJINPHARMA\",\"watp\":\"211.61\"},{\"buySell\":\"SELL\",\"clientName\":\"PLUTUS WEALTH MANAGEMENT LLP\",\"date\":\"01-Jan-2027\",\"name\":\"Ujin Pharma Limited\",\"qty\":\"2081949\",\"remarks\":\"-\",\"symbol\":\"UJINPHARMA\",\"watp\":\"208.32\"},{\"buySell\":\"SELL\",\"clientName\":\"MICROCURVES TRADING PRIVATE LIMITED\",\"date\":\"01-Jan-2027\",\"name\":\"Ujin Pharma Limited\",\"qty\":\"3723253\",\"remarks\":\"-\",\"symbol\":\"UJINPHARMA\",\"watp\":\"212.44\"},{\"buySell\":\"SELL\",\"clientName\":\"BLITZQUANT RESEARCH LLP\",\"date\":\"01-Jan-2027\",\"name\":\"Ujin Pharma Limited\",\"qty\":\"2619974\",\"remarks\":\"-\",\"symbol\":\"UJINPHARMA\",\"watp\":\"211.1\"},{\"buySell\":\"SELL\",\"clientName\":\"QI-CAP INVESTMENTS PRIVATE LIMITED\",\"date\":\"01-Jan-2027\",\"name\":\"Ujin Pharma Limited\",\"qty\":\"580969\",\"remarks\":\"-"
+ },
+ "/api/reportASM": {
+  "ok": 1,
+  "fail": 0,
+  "codes": [],
+  "sample": "{\"longterm\":{\"data\":[{\"asmSurvIndicator\":\"Stage I\",\"asmTime\":\"01-Jan-2027\",\"companyName\":\"AAA Technologies Limited\",\"isin\":\"INE0D0U01013\",\"series\":null,\"survCode\":\"LTASM - I (13)\",\"survDesc\":\"Long Term Additional Surveillance Measure (LTASM) - Stage I\",\"symbol\":\"AAATECH\",\"srno\":1},{\"asmSurvIndicator\":\"Stage I\",\"asmTime\":\"01-Jan-2027\",\"companyName\":\"Aaa Technologies Limited\",\"isin\":\"INE0D0U01013\",\"series\":null,\"survCode\":\"LTASM - I (13)\",\"survDesc\":\"Long Term Additional Surveillance Measure (LTASM) - Stage I\",\"symbol\":\"AAATECH\",\"srno\":2},{\"asmSurvIndicator\":\"Stage I\",\"asmTime\":\"01-Jan-2027\",\"companyName\":\"Aastha Spintex Limited\",\"isin\":\"INE2FMX01012\",\"series\":null,\"survCode\":\"LTASM - I (13)\",\"survDesc\":\"Long Term Additional Surveillance Measure (LTASM) - Stage I\",\"symbol\":\"AASTHA\",\"srno\":3},{\"asmSurvIndicator\":\"Stage I\",\"asmTime\":\"01-Jan-2027\",\"companyName\":\"Aatmaj Healthcare Limited\",\"isin\":\"INE0OB201016\",\"series\":null,\"survCode\":\"LTASM - I (13)\",\"survDesc\":\"Long Term Additional Surveillance Measure (LTASM) - Stage I\",\"symbol\":\"AATMAJ\",\"srno\":4},{\"asmSurvIndicator\":\"Stage I\",\"asmTime\":\"01-Jan-2027\",\"companyName\":\"Anlon Healthcare Limited\",\"isin\":\"INE0Y8W01025\",\"series\":null,\"survCode\":\"LTASM - I (13)\",\"survDesc\":\"Long Term Additional Surveillance Measure (LTASM) - Stage I\",\"symbol\":\"AHCL\",\"srno\":5},{\"asmSurvIndicator\":\"Stage I\",\"asmTime\":\"01-Jan-2027\",\"companyName\":\"Alpine Texworld Limited\",\"isin\":\"INE1JCQ01037\",\"series\":null,\"survCode\":\"LTASM - I (13)\",\"survDesc\":\"Long Term "
+ },
+ "/api/reportGSM": {
+  "ok": 1,
+  "fail": 0,
+  "codes": [],
+  "sample": "[{\"companyName\":\"AGS Transact Technologies Limited\",\"gsmStage\":\"LXII\",\"gsmTime\":\"01-Jan-2027 08:08:03\",\"isin\":\"INE583L01014\",\"survCode\":\"IBC - Receipt & GSM 0 (62)\",\"survDesc\":\"Insolvency and Bankruptcy Code (IBC) - Receipt of Disclosure or Recommenced scrip and GSM stage 0\",\"symbol\":\"AGSTRA\",\"srno\":1},{\"companyName\":\"Ankit Metal & Power Limited\",\"gsmStage\":\"LXII\",\"gsmTime\":\"01-Jan-2027 08:08:03\",\"isin\":\"INE106I01010\",\"survCode\":\"IBC - Receipt & GSM 0 (62)\",\"survDesc\":\"Insolvency and Bankruptcy Code (IBC) - Receipt of Disclosure or Recommenced scrip and GSM stage 0\",\"symbol\":\"ANKITMETAL\",\"srno\":2},{\"companyName\":\"Aqylon Nexus Limited\",\"gsmStage\":\"0\",\"gsmTime\":\"01-Jan-2027 08:08:03\",\"isin\":\"INE416A01051\",\"survCode\":\"GSM - 0 (99)\",\"survDesc\":\"Shortlisted under Graded Surveillance Measure\",\"symbol\":\"AQYLON\",\"srno\":3},{\"companyName\":\"Arshiya Limited\",\"gsmStage\":\"LXII\",\"gsmTime\":\"01-Jan-2027 08:08:03\",\"isin\":\"INE968D01022\",\"survCode\":\"IBC - Receipt & GSM 0 (62)\",\"survDesc\":\"Insolvency and Bankruptcy Code (IBC) - Receipt of Disclosure or Recommenced scrip and GSM stage 0\",\"symbol\":\"ARSHIYA\",\"srno\":4},{\"companyName\":\"Amit Spinning Industries Limited\",\"gsmStage\":\"VI\",\"gsmTime\":\"01-Jan-2027 08:08:03\",\"isin\":\"INE988A01026\",\"survCode\":\"GSM - VI (6)\",\"survDesc\":\"Graded Surveillance Measure - Stage VI\",\"symbol\":\"ASIL\",\"srno\":5},{\"companyName\":\"ATN International Limited\",\"gsmStage\":\"VI\",\"gsmTime\":\"01-Jan-2027 08:08:03\",\"isin\":\"INE803A01027\",\"survCode\":\"GSM - VI (6)\",\"survDesc\":\"Graded Surv"
+ },
+ "/api/equity-stockIndices": {
+  "ok": 0,
+  "fail": 8,
+  "codes": [
+   404,
+   404,
+   404,
+   404,
+   404
+  ]
+ },
+ "/api/corporate-announcements": {
+  "ok": 2,
+  "fail": 0,
+  "codes": [],
+  "sample": "[{\"an_dt\":\"01-Jan-2027 23:01:00\",\"attFilePath\":null,\"attFileSize\":\"6.00 MB\",\"attchmntFile\":\"https://nsearchives.nseindia.in/corporate/FCEL1_01012027230045_FCL_Newspaper_publication_01012027_signed.pdf\",\"attchmntText\":\"Future Consumer Limited has informed the Exchange about Copy of Newspaper Publication\",\"bflag\":null,\"csvName\":null,\"desc\":\"Copy of Newspaper Publication\",\"difference\":\"00:00:00\",\"dt\":\"01012027230100\",\"exchdisstime\":\"01-Jan-2027 23:01:00\",\"fileSize\":\"6.00 MB\",\"hasXbrl\":true,\"nasUploadFlag\":null,\"objUploadFlag\":null,\"old_new\":null,\"orgid\":null,\"seq_id\":\"106907278\",\"smIndustry\":null,\"sm_isin\":\"INE220J01025\",\"sm_name\":\"Future Consumer Limited\",\"sort_date\":\"2027-01-01 23:01:00\",\"symbol\":\"FCONSUMER\",\"voiceSummary\":\"Future Consumer Limited filed a notice with BSE and NSE on January 1st, 2027, regarding the publication of audited financial results for the quarter and year ended March 31st, 2026. The results were published in Free Press Journal and Navshakti. The document also contains unrelated third-party advertisements. Gandhinagar Smart City Development Limited invited tenders for advertisement rights on variable messaging display LEDs. The tender fee is Rs. 17,700 and the earnest money deposit is Rs. 13,00,000. Bids are downloadable from January 1st, 2027, to January 21st, 2027. Canara Bank issued a sale notice for the e-auction of immovable properties under the SARFAESI Act. Six borrowers are listed with outstanding dues ranging from Rs. 27,66,666.03 to Rs. 91,72,4"
+ },
+ "/api/corporate-share-holdings-master": {
+  "ok": 1,
+  "fail": 0,
+  "codes": [],
+  "sample": "[{\"broadcastDate\":\"31-DEC-2026 16:37:12\",\"cgTimeStamp\":null,\"countString\":null,\"date\":\"24-DEC-2026\",\"desc\":\"NEW_1\",\"employeeTrusts\":\"0\",\"format\":null,\"index\":\"-\",\"industry\":\"-\",\"isin\":\"INE323A01026\",\"name\":\"Bosch Limited\",\"newColumn\":true,\"pr_and_prgrp\":\"70.54\",\"promoterDematNotes\":\"\",\"publicShareholdingNotes\":\"\",\"public_val\":\"29.46\",\"recordId\":\"216546\",\"remarksWeb\":\"N\",\"revisedData\":\"N\",\"revisedDate\":null,\"revisedRemark\":null,\"revisedStatus\":\"-\",\"revisionDate\":null,\"revisionRemark\":null,\"shareholdingPatternNotes\":\"Bonus equity shares were allotted on 24 December 2026 (effective date of capital restructuring).Date of credit of Bonus shares is 28.12.2026.      615,020 shares pertaining to physical holdings (sub division and bonus shares) were credited /transferred to the Company demat suspense Account on 29.12.2026.      Corporate action bonus rejection for demat cases 2775 shares were transferred to the Company demat suspense Account on 29.12.2026, such shares were not lying in the said suspense account  as on bonus allotment date 24.12.2026.      705,360 Shares pertaining to (Sub-division IEPF  and Bonus IEPF) were credited on 30.12.2026\",\"submissionDate\":\"31-DEC-2026\",\"symbol\":\"BOSCHLTD\",\"systemDate\":\"31-DEC-2026 16:37:16\",\"timeDifference\":\"00:00:04\",\"typeOfSubmission\":null,\"underlyingDrs\":null,\"xbrl\":\"https://nsearchives.nseindia.in/corporate/xbrl/SHP_1770881_31122026043705_WEB.xml\",\"xbrlFileSize\":\"133.07 KB\"},{\"broadcastDate\":\"31-DEC-2026 17:07:48\",\"cgTimeStamp\":null,\"cou"
+ },
+ "_run": {
+  "at": "2027-01-02 00:34 IST",
+  "mode": "full",
+  "seconds": 762
+ }
+}
