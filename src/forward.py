@@ -286,12 +286,12 @@ def candidates(frames, px, stocks, fu, today, demo=False):
                 continue
             miss = []
             if not r >= RSI_MIN:
-                miss.append(f"RSI {r:.0f}" if np.isfinite(r) else "no RSI")
+                miss.append(f"RSI {r:.1f} (needs {RSI_MIN})" if np.isfinite(r) else "no RSI")
             miss += chk["why"].get(s, [])
             if not demo:
                 miss += _no_list(chk)
             if _far(p, sl):
-                miss.append(f"stop {(1 - sl / p) * 100:.0f}% away")
+                miss.append(f"stop {(1 - sl / p) * 100:.1f}% below the price (limit {MAX_STOP * 100:.0f}%)")
             prev, hi = float(c[t].iloc[-2]) if len(c.index) > 1 else np.nan, float(frames["hi52"].at[w, t])
             out.append({"sym": s, "name": (info.get(s) or {}).get("name"), "sector": (info.get(s) or {}).get("sector"),
                         "grade": (fu.get(s) or {}).get("qg"), "price": round(p, 2), "rsi": round(r, 1) if np.isfinite(r) else None,

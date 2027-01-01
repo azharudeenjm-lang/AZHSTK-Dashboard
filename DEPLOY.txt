@@ -1,23 +1,20 @@
-AZHSTK update, 1 Jan 2027: Buy criteria list with the Forward test rules, buying checks and stops
+AZHSTK update, 1 Jan 2027 (c): Forward test rules as a tab on the Buy criteria page
 
-This zip goes on top of the "final" zip of 31 Dec, which is already live. It also contains everything from it,
-so it is safe to upload as it is. It replaces
-AZHSTK-update-dec31-asm-stops.zip and AZHSTK-update-jan01-buy-list.zip: skip them if you have not uploaded them,
-and upload this one on top if you have. Both portfolios keep their start date, money and history.
+This zip goes on top of AZHSTK-update-jan01b-buy-list.zip, which is live, and contains everything from it.
+Both Forward test portfolios keep their start date, money and history.
 
 1. Unzip it on your computer.
 2. In the GitHub repository, choose Add file > Upload files. Drag in run.py, DEPLOY.txt and the src and
    data folders together, then Commit.
 3. Go to Actions > Update dashboard > Run workflow. Choose India and leave the boxes unticked.
-4. When it finishes, open Forward test. You should see the line "Checks before buying" with the date of
-   NSE's ASM list. Buy criteria should start with "Stocks that meet the Forward test rules now".
+4. When it finishes, open Buy criteria and go to the row of tabs. The first tab is "Forward test rules (RSI 78+)".
 
 What changes on the Buy criteria page:
-  New list at the top: stocks that meet the same buy rules as the RSI 78+ portfolios right now.
-  "Apply the 60% market condition" is a tick box. Untick it to see single stocks that pass every other rule
-    while buying is paused. This changes only the list. The Forward test portfolios always follow the 60% rule.
-  The rest of the page is as before.
+  The list that was a box at the top of the page is now the first tab in the row, next to "Signals and open trades".
+  "Apply the 60% market condition" is a tick box inside the tab. Untick it to find single stocks while buying is paused.
+  A table shows the stocks that pass, and below them the stocks that broke out this week but miss a rule, with the reason.
 
+Already in the jan01b zip, unchanged:
 What changes in both Forward test portfolios:
   New selling rule: also sell when the price is 20% below the highest price seen since buying.
     The old stops stay, and the highest of them applies.
